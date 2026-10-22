@@ -84,6 +84,36 @@ describe('GHCR verification — mocked provider, never a real registry test', ()
     const f = fixture(); f.responses.set([...f.responses.keys()][0], { body: JSON.stringify({ full_name: f.input.repository, private: false }) });
     await expect(verifyPublishedImage(f.input, f)).rejects.toThrow('private');
   });
+  it.each([
+    { repository: undefined }, { repository: null }, { repository: {} },
+    { repository: { private: true } },
+    { repository: { full_name: 'ragrats1403/clipforge' } }
+  ])('classifies missing association evidence as inconclusive without pulling: %j', async override => {
+    const f = fixture(); f.setPackage(override);
+    await expect(verifyPublishedImage(f.input, f)).rejects.toThrow('inconclusive');
+    expect(f.runDocker).not.toHaveBeenCalled();
+  });
+  it('distinguishes an explicitly wrong repository from missing evidence', async () => {
+    const f = fixture(); f.setPackage({ repository: { full_name: 'outsider/clipforge', private: true } });
+    await expect(verifyPublishedImage(f.input, f)).rejects.toThrow('identity mismatch');
+    expect(f.runDocker).not.toHaveBeenCalled();
+  });
+  it('does not assume propagation or retry missing association metadata into a pass', async () => {
+    const f = fixture(); f.setPackage({ repository: null });
+    await expect(verifyPublishedImage(f.input, f)).rejects.toThrow('inconclusive');
+    expect(f.request).toHaveBeenCalledTimes(2); expect(f.runDocker).not.toHaveBeenCalled();
+    f.setPackage({ repository: f.pkg.repository });
+    await expect(verifyPublishedImage(f.input, f)).resolves.toMatchObject({ authenticatedDigestPull: true });
+  });
+  it('fails closed on missing registry-size evidence', async () => {
+    const f = fixture('web', true);
+    const malformed = { ...f.manifest, config: { digest: f.manifest.config.digest } };
+    const raw = JSON.stringify(malformed), digest = digestOf(raw); f.input.digest = digest;
+    f.responses.set(`https://ghcr.io/v2/ragrats1403/clipforge/clip-web/manifests/${digest}`, { body: raw });
+    f.responses.set(`https://ghcr.io/v2/ragrats1403/clipforge/clip-web/manifests/${f.input.sha}`, { body: raw });
+    await expect(verifyPublishedImage(f.input, f)).rejects.toThrow('Invalid blob descriptor');
+    expect(f.runDocker).not.toHaveBeenCalled();
+  });
   it.each([401, 403, 404, 429, 500])('fails closed when metadata returns HTTP %i', async status => {
     const f = fixture(); f.responses.set([...f.responses.keys()][1], { body: '{}', status });
     await expect(verifyPublishedImage(f.input, f)).rejects.toThrow(`HTTP ${status}`); expect(f.runDocker).not.toHaveBeenCalled();

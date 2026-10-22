@@ -50,7 +50,13 @@ export async function verifyPublishedImage(input, { request = fetch, runDocker =
     const { value: pkg } = await read(`https://api.github.com/users/ragrats1403/packages/container/${encodeURIComponent(packageName)}`, apiHeaders);
     requireCheck(pkg.name === packageName && pkg.package_type === 'container' && pkg.owner?.login === 'ragrats1403', 'Package identity mismatch');
     requireCheck(pkg.visibility === 'private', 'Package must remain private');
-    requireCheck(pkg.repository?.full_name === repository && pkg.repository?.private === true, 'Package repository association mismatch');
+    // GitHub's package schema makes repository optional/nullable. Missing evidence
+    // is inconclusive, never a proven wrong association and never a success.
+    requireCheck(pkg.repository && typeof pkg.repository === 'object' && !Array.isArray(pkg.repository), 'Package repository association unavailable (inconclusive)');
+    requireCheck(typeof pkg.repository.full_name === 'string', 'Package repository full_name unavailable (inconclusive)');
+    requireCheck(pkg.repository.full_name === repository, 'Package repository identity mismatch');
+    requireCheck(typeof pkg.repository.private === 'boolean', 'Package repository privacy unavailable (inconclusive)');
+    requireCheck(pkg.repository.private === true, 'Associated repository must remain private');
   }
   await checkPrivacy();
   const tokenUrl = new URL('https://ghcr.io/token');
