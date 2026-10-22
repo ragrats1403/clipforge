@@ -92,16 +92,17 @@ jobs:
             NEXT_PUBLIC_AUTH_MODE=session
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
           provenance: mode=min
           sbom: true
           cache-from: type=gha,scope=clip-${{ matrix.image }}
           cache-to: type=gha,mode=min,scope=clip-${{ matrix.image }}
-      - name: Record digest (not a deployment)
+      - name: Verify private package, registry sizes and authenticated digest pull
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
-        run: |
-          printf '%s@%s\n' "$IMAGE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
-          printf '{"image":"%s","commit":"%s","digest":"%s"}\n' "$IMAGE" "$GITHUB_SHA" "$DIGEST" > release-${{ matrix.image }}.json
+          COMPONENT: ${{ matrix.image }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/verify-ghcr-image.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-${{ matrix.image }}-${{ github.sha }}

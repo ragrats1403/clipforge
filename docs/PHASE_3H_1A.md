@@ -1,5 +1,88 @@
 # Phase 3H.1A — remote GitHub CI and GHCR verification
 
+## Approved repair push: successful hosted CI — 2026-10-23
+
+This section supersedes prior remote-CI-pending / failed-run-only classifications.
+
+Pre-push checks: local `main` exactly
+`888009506c619f1255d051c6b9bca95cce7e663d`, clean working tree, origin exactly
+`https://github.com/ragrats1403/clipforge.git`. Authenticated GitHub browser verified
+the repository owner and explicit **Private** visibility before pushing. The commit
+contained only these five reviewed paths:
+
+1. `docs/PHASE_3H_1A.md`
+2. `infrastructure/compose.ci.yml`
+3. `tests/integration/storage-compatibility.test.ts`
+4. `tests/integration/url-import.test.ts`
+5. `tests/unit/ci-safety.test.ts`
+
+Executed normal `git push origin main`: **PASS**, fast-forward `f6778ce..8880095`.
+No force push, amend, rebase, additional commit, manual workflow dispatch or rerun.
+`git ls-remote origin refs/heads/main` confirmed the exact full approved SHA.
+
+### Actual GitHub-hosted execution
+
+- Run: https://github.com/ragrats1403/clipforge/actions/runs/39824096763
+- Job: https://github.com/ragrats1403/clipforge/actions/runs/39824096763/job/119982668387
+- Workflow: `CI`, run **#2**, attempt **1**, event **push**, branch **main**.
+- Source SHA: `888009506c619f1255d051c6b9bca95cce7e663d`.
+- Trigger shown: **2026-10-23 01:35 Asia/Shanghai**.
+- Final conclusion: **SUCCESS**. Total run **6m 4s**; validate job **5m 59s**.
+
+| Hosted check | Actual result |
+|---|---|
+| Checkout, pinned toolchain setup, media prerequisites | PASS |
+| Frozen dependency installation | PASS |
+| Prisma generation and validation | PASS |
+| TypeScript | PASS (30s step) |
+| ESLint | PASS (6s step) |
+| Entire unit suite | PASS — 234 tests, 34 files, zero failures/skips; Vitest 12.69s |
+| Fresh disposable PostgreSQL/Redis/Silo/Mailpit startup | PASS (17s step) |
+| Full isolated Linux integration | PASS — 168 tests, zero failures, 10 intentional skips; 29 passed / four skipped files, 33 files total; Vitest 159.93s, step 2m 44s |
+| Production application/shared-package builds (`pnpm build`) | PASS (47s step), including Next standalone/static output |
+| Provider-exclusion summary and runner-owned Compose teardown | Executed successfully |
+| GHCR publishing, cloud deployment, AI benchmark | NOT TRIGGERED |
+
+The hosted run passed the four new storage-compatibility cases against the pulled
+Silo image. This is real hosted Docker/S3 integration, not inference from the local
+rehearsal. Production builds here mean the existing workspace build, not registry
+publication or GitHub-hosted production Docker image builds. The previous four
+local production Docker builds remain separate supporting evidence.
+
+Ten provider skips are intentional: four external vision cases, two real semantic
+provider cases, two real transcription cases, one real final-selection case and
+one provider-opt-in case within reframe coverage. Deterministic storage, database,
+auth, billing and queue suites were not excluded. No Stripe credentials, model
+service or canonical/staging database URL was supplied to the hosted job.
+
+Evidence was read from the authenticated browser's actual job logs, including both
+Vitest summaries and the final workflow conclusion. Local screenshot retained in
+ignored `.deploy-test-git-audit/ci-repair-remote.png`. GitHub reported one nonfatal
+Node-20 action-runtime deprecation warning for the existing pinned actions, which
+the runner executed under Node 24. No action reference was changed in this task.
+
+### Classification and remaining boundaries
+
+- **REMOTE GITHUB CI: READY / PASS** — approved source revision passed actual
+  hosted Prisma/typecheck/lint/unit/integration/production-build gates and cleanup.
+- **INITIAL PRIVATE REPOSITORY / PUSH VERIFICATION: PASS**.
+- **GHCR PUBLISHING: NOT STARTED**, intentionally outside this approval.
+- **GOOGLE CLOUD DEPLOYMENT: DISABLED**; no infrastructure provisioned.
+- **Overall Phase 3H.1A: PARTIAL** under its original remote-CI-and-GHCR scope:
+  registry publishing/private-package/digest-pull verification remains separately
+  unauthorized and unexecuted. This is not a remaining CI failure and does not
+  authorize triggering publishing automatically.
+
+Existing documented cancellation-at-EOF risk and cold-pull Quay references in
+persistent deployment/backup configuration are not resolved by a green CI run.
+No application/auth/billing change, Stripe request, canonical database operation,
+staging-container/volume change, public deployment or further push occurred.
+
+Only `docs/PHASE_3H_1A.md` is modified locally after the approved push to record this
+evidence. It remains uncommitted/unpushed; local and remote main still identify the
+approved repair SHA. Any future source or documentation commit/push needs separate
+approval. No additional test suite was rerun locally for this documentation update.
+
 ## Phase 3H.1B — CI-only storage dependency repair (2026-10-22)
 
 ### Decision and provenance
