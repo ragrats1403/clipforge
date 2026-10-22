@@ -1,0 +1,8 @@
+# Optional local Linux rehearsal; not published or deployed as an application.
+FROM node:24.10.0-bookworm-slim@sha256:b8d2197aff9129d16c801a3e3e1b2a873c4946480f5a310f38056df2268c38d9
+WORKDIR /app
+ENV CI=true ONNXRUNTIME_NODE_INSTALL=skip
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates ffmpeg fonts-dejavu-core && rm -rf /var/lib/apt/lists/* && corepack enable
+COPY . .
+RUN --mount=type=cache,id=clip-ci-pnpm,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile && pnpm db:generate
+CMD ["sleep", "infinity"]

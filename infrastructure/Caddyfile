@@ -1,0 +1,18 @@
+https://localhost {
+  tls internal
+  encode zstd gzip
+  header Strict-Transport-Security "max-age=31536000"
+  handle /api/metrics {
+    respond 404
+  }
+  handle_path /api/* {
+    reverse_proxy api:3001
+  }
+  # Only the configured private bucket; MinIO validates every presigned request.
+  handle /{$S3_BUCKET}/* {
+    reverse_proxy minio:9000
+  }
+  handle {
+    reverse_proxy web:3000
+  }
+}

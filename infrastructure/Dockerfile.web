@@ -1,0 +1,19 @@
+FROM node:24.10.0-bookworm-slim@sha256:b8d2197aff9129d16c801a3e3e1b2a873c4946480f5a310f38056df2268c38d9 AS build
+ENV CI=true ONNXRUNTIME_NODE_INSTALL=skip
+WORKDIR /app
+RUN corepack enable
+COPY . .
+ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_AUTH_MODE=session
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_PUBLIC_AUTH_MODE=$NEXT_PUBLIC_AUTH_MODE
+RUN --mount=type=cache,id=clip-pnpm,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile && pnpm --filter @clip/web build
+
+FROM node:24.10.0-bookworm-slim@sha256:b8d2197aff9129d16c801a3e3e1b2a873c4946480f5a310f38056df2268c38d9 AS runtime
+ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
+WORKDIR /app
+RUN groupadd --system clip && useradd --system --gid clip --home-dir /app clip
+COPY --from=build --chown=clip:clip /app/apps/web/.next/standalone ./
+COPY --from=build --chown=clip:clip /app/apps/web/.next/static ./apps/web/.next/static
+USER clip
+EXPOSE 3000
+CMD ["node","apps/web/server.js"]

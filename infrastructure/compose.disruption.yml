@@ -1,0 +1,67 @@
+name: clip-disruption
+services:
+  api:
+    image: clip-api:phase2d1
+    environment: &app
+      NODE_ENV: development
+      DATABASE_URL: postgresql://clip_dev:clip_dev_password@postgres:5432/clip_platform?schema=public
+      REDIS_URL: redis://redis:6379/7
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: clip-artifacts
+      S3_ACCESS_KEY_ID: clip_dev_access
+      S3_SECRET_ACCESS_KEY: clip_dev_secret_key
+      S3_FORCE_PATH_STYLE: "true"
+      API_HOST: 0.0.0.0
+      API_PORT: "3001"
+      WORKER_HEALTH_PORT: "3002"
+      WEB_ORIGIN: http://127.0.0.1:3200
+      APP_PUBLIC_URL: http://127.0.0.1:3200
+      AUTH_MODE: dev
+      DEV_AUTH_ENABLED: "true"
+      SESSION_COOKIE_SECURE: "false"
+      ACTION_TOKEN_SIGNING_KEY: disruption-action-signing-key-at-least-32-bytes
+      EMAIL_PROVIDER: test-smtp
+      EMAIL_FROM: no-reply@disruption.test
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      EMAIL_TIMEOUT_MS: "1000"
+      EMAIL_DELIVERY_MAX_ATTEMPTS: "5"
+      TRANSCRIPTION_PROVIDER: deterministic-test
+      TRANSCRIPTION_MODEL: fixture-v1
+      SEMANTIC_PROVIDER: deterministic-test
+      REFRAME_PROVIDER: local-center-fallback
+      MIN_CLIP_DURATION_SECONDS: "1"
+      TARGET_CLIP_DURATION_SECONDS: "4"
+      MAX_CLIP_DURATION_SECONDS: "8"
+      FINAL_MIN_CLIP_SECONDS: "1"
+      FINAL_MAX_CLIP_SECONDS: "10"
+      MAX_FINAL_CANDIDATES: "2"
+      TOP_SEMANTIC_CANDIDATES: "2"
+      FINAL_MAX_CLIPS: "1"
+      SEMANTIC_SHORTLIST_SIZE: "2"
+      RENDER_PRESET: slow
+      FINAL_COMPOSITION_PRESET: medium
+      ENHANCED_COMPOSITION_ENCODER_THREADS: "1"
+      WORKER_CONCURRENCY: "1"
+      WORKER_LEASE_DURATION_MS: "30000"
+      WORKER_HEARTBEAT_INTERVAL_MS: "5000"
+      SHUTDOWN_GRACE_PERIOD_MS: "1000"
+      OUTBOX_POLL_INTERVAL_MS: "100"
+      RECONCILIATION_INTERVAL_MS: "500"
+      WORKFLOW_RECONCILIATION_INTERVAL_MS: "500"
+      METRICS_TOKEN: disruption-metrics-token-at-least-32-characters
+    ports: ["3201:3001"]
+    networks: [infra]
+  worker:
+    image: clip-worker:phase2d1
+    environment:
+      <<: *app
+      WORKER_ID: disruption-worker
+    ports: ["3202:3002"]
+    networks: [infra]
+networks:
+  infra:
+    external: true
+    name: infrastructure_default

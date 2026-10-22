@@ -1,0 +1,1678 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  EDITOR
+  VIEWER
+}
+enum JobType {
+  SYNTHETIC_PIPELINE
+  MEDIA_INGESTION
+  TRANSCRIPTION
+  CLIP_CANDIDATE_GENERATION
+  SEMANTIC_RANKING
+  FINAL_CLIP_SELECTION
+  FINAL_CLIP_RENDERING
+  CAPTION_GENERATION
+  VIDEO_REFRAME_PLANNING
+  FINAL_VIDEO_COMPOSITION
+  ENHANCED_VIDEO_COMPOSITION
+  CLIP_EDIT_RENDERING
+  MEDIA_URL_IMPORT
+}
+enum JobStatus {
+  CREATED
+  QUEUED
+  RUNNING
+  CANCEL_REQUESTED
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+enum StageKey {
+  VALIDATE
+  PROCESS
+  STORE_RESULT
+  FINALIZE
+  VALIDATE_OBJECT
+  HASH_SOURCE
+  INSPECT_MEDIA
+  VALIDATE_MEDIA
+  GENERATE_PROXY
+  GENERATE_THUMBNAIL
+  FINALIZE_MEDIA
+  VALIDATE_SOURCE
+  EXTRACT_AUDIO
+  TRANSCRIBE
+  NORMALIZE_TRANSCRIPT
+  PERSIST_TRANSCRIPT
+  FINALIZE_TRANSCRIPT
+  VALIDATE_TRANSCRIPT
+  EXTRACT_BOUNDARIES
+  GENERATE_WINDOWS
+  SCORE_WINDOWS
+  REDUCE_OVERLAP
+  PERSIST_CANDIDATES
+  FINALIZE_CANDIDATES
+  VALIDATE_CANDIDATE_SET
+  BUILD_SEMANTIC_BATCHES
+  SCORE_SEMANTIC_BATCHES
+  SELECT_SEMANTIC_SHORTLIST
+  GLOBAL_SEMANTIC_RERANK
+  PERSIST_SEMANTIC_RANKING
+  FINALIZE_SEMANTIC_RANKING
+  VALIDATE_RANKING
+  BUILD_RANGE_OPTIONS
+  REFINE_BOUNDARIES
+  REDUCE_FINAL_OVERLAP
+  PERSIST_SELECTIONS
+  FINALIZE_SELECTIONS
+  VALIDATE_SELECTIONS
+  PREPARE_SOURCE
+  RENDER_CLIPS
+  VERIFY_CLIPS
+  PERSIST_ARTIFACTS
+  FINALIZE_RENDER_SET
+  VALIDATE_CAPTION_SOURCE
+  BUILD_CAPTION_TIMELINE
+  VALIDATE_CAPTION_TIMELINE
+  SERIALIZE_CAPTIONS
+  PERSIST_CAPTION_ARTIFACT
+  FINALIZE_CAPTION_SET
+  VALIDATE_REFRAME_SOURCE
+  EXTRACT_ANALYSIS_FRAMES
+  ANALYZE_VISUAL_FOCUS
+  BUILD_FOCUS_TRACK
+  BUILD_REFRAME_PLAN
+  PERSIST_REFRAME_PLAN
+  FINALIZE_REFRAME_PLAN
+  VALIDATE_INPUTS
+  BUILD_COMPOSITION_PLAN
+  RENDER_FINAL_VIDEO
+  VERIFY_FINAL_VIDEO
+  PERSIST_FINAL_ARTIFACT
+  FINALIZE_COMPOSITION
+  BUILD_CAPTION_PRESENTATION
+  RENDER_ENHANCED_VIDEO
+  VERIFY_ENHANCED_VIDEO
+  PERSIST_ENHANCED_ARTIFACT
+  FINALIZE_ENHANCED_COMPOSITION
+  VALIDATE_EDIT_REVISION
+  BUILD_EDIT_TIMELINE
+  BUILD_EDIT_CROP_PLAN
+  RENDER_EDIT_REVISION
+  VERIFY_EDIT_RENDER
+  PERSIST_EDIT_ARTIFACT
+  FINALIZE_EDIT_RENDER
+  VALIDATE_URL
+  DOWNLOAD_SOURCE
+  INSPECT_IMPORTED_MEDIA
+  STORE_IMPORTED_SOURCE
+  FINALIZE_URL_IMPORT
+}
+enum MediaSourceType {
+  UPLOAD
+  URL_IMPORT
+}
+enum MediaImportStatus {
+  PENDING
+  VALIDATING
+  DOWNLOADING
+  INSPECTING
+  STORING
+  READY
+  FAILED
+  CANCELLED
+}
+enum StageStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  SKIPPED
+}
+enum AttemptStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  DUPLICATE
+}
+enum OutboxStatus {
+  PENDING
+  PUBLISHING
+  PUBLISHED
+}
+enum AccountActionPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+enum EmailDeliveryStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+}
+enum SecurityNotificationType {
+  MFA_ENROLLED
+  MFA_REPLACED
+  RECOVERY_CODES_REGENERATED
+  PASSWORD_RESET
+  SESSIONS_REVOKED
+  ADMIN_MFA_RECOVERY
+  ADMIN_PRIVILEGE_CHANGED
+}
+enum ArtifactType {
+  SYNTHETIC_RESULT
+  MEDIA_PROXY
+  MEDIA_THUMBNAIL
+  TRANSCRIPTION_AUDIO
+  TRANSCRIPTION_ALIGNMENT_EVIDENCE
+  FINAL_CLIP_VIDEO
+  CAPTION_WEBVTT
+  FINAL_SOCIAL_VIDEO
+  FINAL_ENHANCED_SOCIAL_VIDEO
+  EDITED_SOCIAL_VIDEO
+}
+enum TranscriptStatus {
+  BUILDING
+  READY
+  FAILED
+  CANCELLED
+}
+enum CandidateSetStatus {
+  BUILDING
+  READY
+  FAILED
+  CANCELLED
+}
+enum SemanticRankingStatus {
+  BUILDING
+  READY
+  FAILED
+  CANCELLED
+}
+enum FinalClipSelectionStatus {
+  BUILDING
+  READY
+  FAILED
+  CANCELLED
+}
+enum ClipRenderStatus {
+  BUILDING
+  READY
+  FAILED
+  CANCELLED
+}
+enum CaptionSetStatus {
+  BUILDING
+  READY
+  FAILED
+  CANCELLED
+}
+enum CaptionOutputFormat {
+  WEBVTT
+}
+enum ReframePlanStatus {
+  BUILDING
+  READY
+  FAILED
+  CANCELLED
+}
+enum FinalCompositionStatus {
+  BUILDING
+  READY
+  FAILED
+  CANCELLED
+}
+enum EnhancedCompositionStatus {
+  BUILDING
+  READY
+  FAILED
+  CANCELLED
+}
+enum ClipEditRenderStatus {
+  BUILDING
+  READY
+  FAILED
+  CANCELLED
+}
+enum ClipEditCropMode {
+  AUTO
+  MANUAL_STATIC
+}
+enum CaptionPresentationProfileId {
+  CLEAN
+  BOLD_HIGHLIGHT
+}
+enum ProjectStatus {
+  DRAFT
+  UPLOADING
+  READY_TO_PROCESS
+  PROCESSING
+  NEEDS_ATTENTION
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+enum ProjectWorkflowStatus {
+  QUEUED
+  RUNNING
+  WAITING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+enum WorkflowTargetOutputProfile {
+  ENHANCED
+}
+enum ProjectWorkflowClipStatus {
+  WAITING
+  PROCESSING
+  READY
+  FAILED
+  CANCELLED
+}
+enum ReframeStrategy {
+  FACE_TRACKED
+  SUBJECT_TRACKED
+  HELD_LAST_FOCUS
+  CENTER_FALLBACK
+  SCENE_RESET
+}
+enum TimestampSource {
+  PROVIDER_WORD_TIMESTAMPS
+}
+enum VideoAssetStatus {
+  PENDING_UPLOAD
+  UPLOADED
+  INSPECTING
+  READY
+  REJECTED
+  FAILED
+  DELETED
+}
+enum UsageMetric {
+  VIDEO_SECONDS_PROCESSED
+  WORKFLOW_RUNS
+  FINAL_CLIPS_GENERATED
+  FINAL_OUTPUT_SECONDS
+  STORAGE_BYTES
+  EDIT_RENDER_SECONDS
+}
+enum UsageReservationStatus {
+  ACTIVE
+  SETTLED
+  RELEASED
+  EXPIRED
+}
+enum PublicPlanCode {
+  TRIAL
+  STARTER
+  CREATOR
+  PRO
+}
+enum ProductCode {
+  CLIPPING
+  FACELESS
+}
+enum BillingSubscriptionStatus {
+  NONE
+  INCOMPLETE
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+enum CreditGrantKind {
+  TRIAL_LIFETIME
+  PAID_PERIOD
+}
+enum CreditReservationStatus {
+  ACTIVE
+  SETTLED
+  RELEASED
+  EXPIRED
+}
+
+enum SessionAssurance {
+  MFA_REQUIRED
+  MFA_VERIFIED
+  ADMIN_MFA_VERIFIED
+}
+
+enum SecurityEventType {
+  MFA_ENROLLED
+  MFA_VERIFIED
+  MFA_FAILED
+  MFA_RECOVERY_USED
+  MFA_RECOVERY_REGENERATED
+  MFA_REPLACED
+  SESSION_REVOKED
+  ADMIN_LOGIN
+  PROTECTED_ROUTE_DENIED
+}
+
+model User {
+  id          String @id @default(uuid()) @db.Uuid
+  externalId  String @unique
+  displayName String
+  email       String?
+  normalizedEmail String? @unique
+  passwordHash String?
+  emailVerifiedAt DateTime?
+  disabledAt DateTime?
+  isSystemAdmin Boolean @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  memberships WorkspaceMember[]
+  sessions    Session[]
+  videoAssets VideoAsset[]
+  projects    Project[]
+  actionTokens AccountActionToken[]
+  emailDeliveries EmailDelivery[]
+    securityNotifications SecurityNotification[]
+  clipEditRevisions ClipEditRevision[]
+  mediaImports MediaImport[]
+  mfaCredential MfaCredential?
+  recoveryCodes MfaRecoveryCode[]
+  securityEvents SecurityAuditEvent[]
+}
+
+model MfaCredential {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @unique @db.Uuid
+  encryptedSecret String @db.Text
+  keyVersion String @db.VarChar(50)
+  enrolledAt DateTime?
+  lastAcceptedStep BigInt?
+  pendingEncryptedSecret String? @db.Text
+  pendingKeyVersion String? @db.VarChar(50)
+  pendingExpiresAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model MfaRecoveryCode {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  codeHash String @db.Char(64)
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, codeHash])
+  @@index([userId, consumedAt])
+}
+
+model SecurityAuditEvent {
+  id String @id @default(uuid()) @db.Uuid
+  userId String? @db.Uuid
+  type SecurityEventType
+  ipDigest String? @db.Char(64)
+  metadata Json?
+  createdAt DateTime @default(now())
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  @@index([userId, createdAt])
+  @@index([type, createdAt])
+}
+
+model AccountActionToken {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  purpose AccountActionPurpose
+  tokenHash String @unique @db.Char(64)
+  expiresAt DateTime
+  consumedAt DateTime?
+  revokedAt DateTime?
+  requestedFromIpDigest String? @db.Char(64)
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries EmailDelivery[]
+  @@index([userId, purpose, expiresAt])
+  @@index([expiresAt])
+}
+
+model EmailDelivery {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  tokenId String @db.Uuid
+  purpose AccountActionPurpose
+  recipientEmail String @db.VarChar(254)
+  status EmailDeliveryStatus @default(PENDING)
+  attemptCount Int @default(0)
+  lastFailureCode String? @db.VarChar(100)
+  availableAt DateTime @default(now())
+  lockedAt DateTime?
+  sentAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token AccountActionToken @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+  @@index([status, availableAt])
+  @@index([userId, purpose, createdAt])
+}
+
+model SecurityNotification {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  type SecurityNotificationType
+  recipientEmail String @db.VarChar(254)
+  idempotencyKey String @unique @db.VarChar(200)
+  status EmailDeliveryStatus @default(PENDING)
+  attemptCount Int @default(0)
+  lastFailureCode String? @db.VarChar(100)
+  availableAt DateTime @default(now())
+  lockedAt DateTime?
+  sentAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([status, availableAt])
+  @@index([userId, type, createdAt])
+}
+
+model Session {
+  id          String @id @default(uuid()) @db.Uuid
+  userId      String @db.Uuid
+  tokenHash   String @unique @db.Char(64)
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+  lastSeenAt  DateTime @default(now())
+  revokedAt   DateTime?
+  userAgent   String? @db.VarChar(500)
+  assurance SessionAssurance @default(MFA_REQUIRED)
+  challengeExpiresAt DateTime?
+  stepUpVerifiedAt DateTime?
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, expiresAt])
+}
+
+model Workspace {
+  id          String @id @default(uuid()) @db.Uuid
+  name        String
+  createdAt   DateTime @default(now())
+  members     WorkspaceMember[]
+  jobs        ProcessingJob[]
+  artifacts   Artifact[]
+  videoAssets VideoAsset[]
+  transcripts Transcript[]
+  candidateSets CandidateSet[]
+  clipCandidates ClipCandidate[]
+  semanticRankingSets SemanticRankingSet[]
+  semanticCandidateScores SemanticCandidateScore[]
+  finalClipSelectionSets FinalClipSelectionSet[]
+  finalClipSelections FinalClipSelection[]
+  clipRenderSets ClipRenderSet[]
+  renderedClips RenderedClip[]
+  captionSets CaptionSet[]
+  captionCues CaptionCue[]
+  reframePlanSets ReframePlanSet[]
+  reframeKeyframes ReframeKeyframe[]
+  finalCompositionSets FinalCompositionSet[]
+  finalRenderedVideos FinalRenderedVideo[]
+  enhancedCompositionSets EnhancedCompositionSet[]
+  enhancedRenderedVideos EnhancedRenderedVideo[]
+  projects Project[]
+  projectWorkflowRuns ProjectWorkflowRun[]
+  projectWorkflowClips ProjectWorkflowClip[]
+  usageEvents UsageEvent[]
+  usagePeriods WorkspaceUsagePeriod[]
+  quotaPolicy WorkspaceQuotaPolicy?
+  usageReservations UsageReservation[]
+  clipEditRevisions ClipEditRevision[]
+  clipEditRenders ClipEditRender[]
+  mediaImports MediaImport[]
+  billingAccount WorkspaceBillingAccount?
+  productEntitlements WorkspaceProductEntitlement[]
+  creditGrants CreditGrant[]
+  creditEntries CreditLedgerEntry[]
+  creditReservations CreditReservation[]
+  trialPaymentIdentity TrialPaymentIdentity?
+}
+
+model UsageEvent {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  metric UsageMetric
+  quantity BigInt
+  unit String @db.VarChar(32)
+  periodStart DateTime?
+  sourceType String @db.VarChar(64)
+  sourceId String @db.VarChar(128)
+  idempotencyKey String @unique @db.VarChar(255)
+  accountingVersion String @db.VarChar(64)
+  occurredAt DateTime
+  createdAt DateTime @default(now())
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@index([workspaceId, metric, occurredAt])
+  @@index([workspaceId, periodStart])
+}
+
+model WorkspaceUsagePeriod {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  periodStart DateTime
+  periodEnd DateTime
+  videoSecondsProcessed BigInt @default(0)
+  workflowRuns BigInt @default(0)
+  finalClipsGenerated BigInt @default(0)
+  finalOutputSeconds BigInt @default(0)
+  editRenderSeconds BigInt @default(0)
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@unique([workspaceId, periodStart])
+  @@index([workspaceId, periodStart(sort: Desc)])
+}
+
+model WorkspaceQuotaPolicy {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @unique @db.Uuid
+  policyVersion String @db.VarChar(64)
+  videoSecondsPerPeriod BigInt?
+  workflowRunsPerPeriod BigInt?
+  finalClipsPerPeriod BigInt?
+  finalOutputSecondsPerPeriod BigInt?
+  editRenderSecondsPerPeriod BigInt?
+  storageBytes BigInt?
+  maxConcurrentWorkflows Int?
+  maxSourceUploadBytes BigInt?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model UsageReservation {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  metric UsageMetric
+  quantity BigInt
+  sourceType String @db.VarChar(64)
+  sourceId String @db.VarChar(128)
+  idempotencyKey String @unique @db.VarChar(255)
+  status UsageReservationStatus @default(ACTIVE)
+  expiresAt DateTime
+  settledAt DateTime?
+  releasedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@index([workspaceId, metric, status, expiresAt])
+  @@index([sourceType, sourceId])
+}
+
+model WorkspaceBillingAccount {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @unique @db.Uuid
+  stripeCustomerId String? @unique @db.VarChar(255)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model WorkspaceProductEntitlement {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  productCode ProductCode
+  currentPlan PublicPlanCode @default(TRIAL)
+  pendingPlan PublicPlanCode?
+  pendingPlanEffectiveAt DateTime?
+  status BillingSubscriptionStatus @default(NONE)
+  stripeSubscriptionId String? @unique @db.VarChar(255)
+  stripeSubscriptionItemId String? @unique @db.VarChar(255)
+  stripePriceId String? @db.VarChar(255)
+  currentPeriodStart DateTime?
+  currentPeriodEnd DateTime?
+  cancelAtPeriodEnd Boolean @default(false)
+  latestStripeEventCreatedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@unique([workspaceId, productCode])
+  @@index([workspaceId, productCode, status])
+}
+
+model BillingWebhookEvent {
+  id String @id @default(uuid()) @db.Uuid
+  stripeEventId String @unique @db.VarChar(255)
+  eventType String @db.VarChar(120)
+  stripeCreatedAt DateTime
+  processedAt DateTime @default(now())
+}
+
+model CreditGrant {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  kind CreditGrantKind
+  units BigInt
+  periodStart DateTime?
+  periodEnd DateTime?
+  sourceId String @db.VarChar(255)
+  idempotencyKey String @unique @db.VarChar(255)
+  createdAt DateTime @default(now())
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  entries CreditLedgerEntry[]
+  reservations CreditReservation[]
+  @@index([workspaceId, periodStart])
+}
+
+model CreditLedgerEntry {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  grantId String @db.Uuid
+  units BigInt
+  entryType String @db.VarChar(64)
+  sourceType String @db.VarChar(64)
+  sourceId String @db.VarChar(128)
+  idempotencyKey String @unique @db.VarChar(255)
+  accountingVersion String @db.VarChar(64)
+  createdAt DateTime @default(now())
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  grant CreditGrant @relation(fields: [grantId], references: [id], onDelete: Restrict)
+  @@index([workspaceId, createdAt])
+}
+
+model CreditReservation {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  grantId String @db.Uuid
+  units BigInt
+  sourceType String @db.VarChar(64)
+  sourceId String @db.VarChar(128)
+  idempotencyKey String @unique @db.VarChar(255)
+  status CreditReservationStatus @default(ACTIVE)
+  expiresAt DateTime
+  settledAt DateTime?
+  releasedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  grant CreditGrant @relation(fields: [grantId], references: [id], onDelete: Restrict)
+  @@index([workspaceId, status, expiresAt])
+  @@index([sourceType, sourceId])
+}
+
+model TrialPaymentIdentity {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @unique @db.Uuid
+  stripeCustomerId String @db.VarChar(255)
+  paymentMethodFingerprintHash String @unique @db.Char(64)
+  grantedAt DateTime
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model WorkspaceMember {
+  workspaceId String @db.Uuid
+  userId      String @db.Uuid
+  role        WorkspaceRole
+  createdAt   DateTime @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([workspaceId, userId])
+  @@index([userId, workspaceId])
+}
+
+model ProcessingJob {
+  id                 String @id @default(uuid()) @db.Uuid
+  workspaceId        String @db.Uuid
+  type               JobType
+  status             JobStatus @default(CREATED)
+  input              Json
+  result             Json?
+  progress           Int @default(0)
+  maxRetries         Int
+  retryCount         Int @default(0)
+  cancelRequestedAt  DateTime?
+  queuedAt           DateTime?
+  startedAt          DateTime?
+  completedAt        DateTime?
+  failedAt           DateTime?
+  cancelledAt        DateTime?
+  lastErrorCode      String?
+  lastErrorMessage   String? @db.VarChar(1000)
+  currentAttemptId   String? @db.Uuid
+  version            Int @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  videoAssetId       String? @db.Uuid
+  videoAsset         VideoAsset? @relation(fields: [videoAssetId], references: [id], onDelete: Cascade)
+  transcriptId       String? @unique @db.Uuid
+  transcript         Transcript? @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+  candidateSetId     String? @unique @db.Uuid
+  candidateSet       CandidateSet? @relation(fields: [candidateSetId], references: [id], onDelete: Cascade)
+  semanticRankingSetId String? @unique @db.Uuid
+  semanticRankingSet SemanticRankingSet? @relation(fields: [semanticRankingSetId], references: [id], onDelete: Cascade)
+  finalSelectionSetId String? @unique @db.Uuid
+  finalSelectionSet FinalClipSelectionSet? @relation(fields: [finalSelectionSetId], references: [id], onDelete: Cascade)
+  clipRenderSetId String? @unique @db.Uuid
+  clipRenderSet ClipRenderSet? @relation(fields: [clipRenderSetId], references: [id], onDelete: Cascade)
+  captionSetId String? @unique @db.Uuid
+  captionSet CaptionSet? @relation(fields: [captionSetId], references: [id], onDelete: Cascade)
+  reframePlanSetId String? @unique @db.Uuid
+  reframePlanSet ReframePlanSet? @relation(fields: [reframePlanSetId], references: [id], onDelete: Cascade)
+  finalCompositionSetId String? @unique @db.Uuid
+  finalCompositionSet FinalCompositionSet? @relation(fields: [finalCompositionSetId], references: [id], onDelete: Cascade)
+  enhancedCompositionSetId String? @unique @db.Uuid
+  enhancedCompositionSet EnhancedCompositionSet? @relation(fields: [enhancedCompositionSetId], references: [id], onDelete: Cascade)
+  clipEditRenderId String? @unique @db.Uuid
+  clipEditRender ClipEditRender? @relation(fields: [clipEditRenderId], references: [id], onDelete: Cascade)
+  mediaImportId String? @unique @db.Uuid
+  mediaImport MediaImport? @relation(fields: [mediaImportId], references: [id], onDelete: Cascade)
+  stages             JobStage[]
+  attempts           JobAttempt[]
+  artifacts          Artifact[]
+  outboxEvents       OutboxEvent[]
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([status, updatedAt])
+  @@index([videoAssetId, type])
+}
+
+model JobStage {
+  id           String @id @default(uuid()) @db.Uuid
+  jobId        String @db.Uuid
+  key          StageKey
+  status       StageStatus @default(PENDING)
+  progress     Int @default(0)
+  startedAt    DateTime?
+  completedAt  DateTime?
+  failedAt     DateTime?
+  cancelledAt  DateTime?
+  errorCode    String?
+  errorMessage String? @db.VarChar(1000)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  job          ProcessingJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  @@unique([jobId, key])
+  @@index([jobId, status])
+}
+
+model JobAttempt {
+  id           String @id @default(uuid()) @db.Uuid
+  jobId        String @db.Uuid
+  attemptNumber Int
+  status       AttemptStatus @default(RUNNING)
+  workerId     String
+  startedAt    DateTime @default(now())
+  heartbeatAt  DateTime
+  leaseExpiresAt DateTime
+  finishedAt   DateTime?
+  errorCode    String?
+  errorMessage String? @db.VarChar(1000)
+  job          ProcessingJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  @@unique([jobId, attemptNumber])
+  @@index([jobId, startedAt])
+  @@index([status, leaseExpiresAt])
+}
+
+model OutboxEvent {
+  id            String @id @default(uuid()) @db.Uuid
+  aggregateId   String @db.Uuid
+  jobId         String? @db.Uuid
+  eventType     String
+  payload       Json
+  status        OutboxStatus @default(PENDING)
+  publishAttempts Int @default(0)
+  availableAt   DateTime @default(now())
+  lockedAt      DateTime?
+  publishedAt   DateTime?
+  lastError     String? @db.VarChar(1000)
+  createdAt     DateTime @default(now())
+  job           ProcessingJob? @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  @@index([status, availableAt])
+}
+
+model Artifact {
+  id             String @id @default(uuid()) @db.Uuid
+  workspaceId    String @db.Uuid
+  jobId          String @db.Uuid
+  videoAssetId   String? @db.Uuid
+  type           ArtifactType
+  artifactKey    String @default("canonical") @db.VarChar(100)
+  storageProvider String
+  storageKey     String
+  contentType    String
+  sizeBytes      BigInt
+  sha256         String @db.Char(64)
+  sourceSha256   String? @db.Char(64)
+  processingVersion String?
+  createdAt      DateTime @default(now())
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  job            ProcessingJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  videoAsset     VideoAsset? @relation(fields: [videoAssetId], references: [id], onDelete: Cascade)
+  renderedClips  RenderedClip[]
+  captionSet     CaptionSet?
+  finalRenderedVideo FinalRenderedVideo?
+  enhancedRenderedVideo EnhancedRenderedVideo?
+  clipEditRender ClipEditRender?
+  @@unique([jobId, type, artifactKey])
+  @@unique([videoAssetId, type, artifactKey])
+  @@unique([storageProvider, storageKey])
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+model VideoAsset {
+  id               String @id @default(uuid()) @db.Uuid
+  workspaceId      String @db.Uuid
+  createdByUserId  String @db.Uuid
+  status           VideoAssetStatus @default(PENDING_UPLOAD)
+  sourceType       MediaSourceType @default(UPLOAD)
+  sourceUrl        String? @db.Text
+  sourceHost       String? @db.VarChar(255)
+  originalFileName String @db.VarChar(255)
+  contentType      String @db.VarChar(100)
+  declaredSizeBytes BigInt
+  sizeBytes        BigInt?
+  sha256           String? @db.Char(64)
+  storageKey       String @unique
+  finalizedAt      DateTime?
+  readyAt          DateTime?
+  rejectedAt       DateTime?
+  failureCode      String?
+  failureMessage   String? @db.VarChar(1000)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy        User @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+  metadata         MediaMetadata[]
+  artifacts        Artifact[]
+  jobs             ProcessingJob[]
+  transcripts      Transcript[]
+  candidateSets    CandidateSet[]
+  clipCandidates   ClipCandidate[]
+  semanticRankingSets SemanticRankingSet[]
+  finalClipSelectionSets FinalClipSelectionSet[]
+  clipRenderSets ClipRenderSet[]
+  mediaImport MediaImport?
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([workspaceId, status])
+  @@index([workspaceId, sha256, sizeBytes])
+}
+
+model Transcript {
+  id              String @id @default(uuid()) @db.Uuid
+  workspaceId     String @db.Uuid
+  videoAssetId    String @db.Uuid
+  fingerprint     String @unique @db.Char(64)
+  status          TranscriptStatus @default(BUILDING)
+  sourceSha256    String @db.Char(64)
+  audioArtifactId String? @db.Uuid
+  audioSha256     String? @db.Char(64)
+  provider        String
+  model           String
+  providerVersion String?
+  normalizationVersion String
+  language        String @default("und")
+  timestampSource TimestampSource?
+  durationMs      BigInt
+  canonicalText   String? @db.Text
+  wordCount       Int @default(0)
+  segmentCount    Int @default(0)
+  providerDurationMs Int?
+  finalizedAt     DateTime?
+  failureCode     String?
+  failureMessage  String? @db.VarChar(1000)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  videoAsset      VideoAsset @relation(fields: [videoAssetId], references: [id], onDelete: Cascade)
+  job             ProcessingJob?
+  segments        TranscriptSegment[]
+  words           TranscriptWord[]
+  candidateSets   CandidateSet[]
+  clipCandidates ClipCandidate[]
+  semanticRankingSets SemanticRankingSet[]
+  finalClipSelectionSets FinalClipSelectionSet[]
+  captionSets CaptionSet[]
+  @@index([workspaceId, videoAssetId, createdAt(sort: Desc)])
+}
+
+model CandidateSet {
+  id                       String @id @default(uuid()) @db.Uuid
+  workspaceId              String @db.Uuid
+  videoAssetId             String @db.Uuid
+  transcriptId             String @db.Uuid
+  status                   CandidateSetStatus @default(BUILDING)
+  generationVersion        String
+  configurationFingerprint String @unique @db.Char(64)
+  algorithmFingerprint     String @db.Char(64)
+  rawBoundaryCount         Int @default(0)
+  rawWindowCount           Int @default(0)
+  candidateCount           Int @default(0)
+  completedAt              DateTime?
+  failureCode              String?
+  failureMessage           String? @db.VarChar(1000)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+  workspace                Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  videoAsset               VideoAsset @relation(fields: [videoAssetId], references: [id], onDelete: Cascade)
+  transcript               Transcript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+  job                      ProcessingJob?
+  candidates               ClipCandidate[]
+  semanticRankingSets      SemanticRankingSet[]
+  finalClipSelectionSets   FinalClipSelectionSet[]
+  @@index([transcriptId, status, createdAt(sort: Desc)])
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+model ClipCandidate {
+  id                    String @id @default(uuid()) @db.Uuid
+  candidateSetId        String @db.Uuid
+  workspaceId           String @db.Uuid
+  videoAssetId          String @db.Uuid
+  transcriptId          String @db.Uuid
+  rank                  Int
+  startMs               Int
+  endMs                 Int
+  durationMs            Int
+  startWordIndex        Int
+  endWordIndex          Int
+  startSegmentIndex     Int?
+  endSegmentIndex       Int?
+  text                  String @db.VarChar(10000)
+  candidateScore        Float
+  boundaryScore         Float
+  contextScore          Float
+  speechDensityScore    Float
+  gapScore              Float
+  hookHeuristicScore    Float
+  wordCount             Int
+  wordsPerSecond        Float
+  largestGapMs          Int
+  gapRatio              Float
+  sentenceCount         Int
+  segmentCount          Int
+  createdAt             DateTime @default(now())
+  candidateSet          CandidateSet @relation(fields: [candidateSetId], references: [id], onDelete: Cascade)
+  workspace             Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  videoAsset            VideoAsset @relation(fields: [videoAssetId], references: [id], onDelete: Cascade)
+  transcript            Transcript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+  semanticScores        SemanticCandidateScore[]
+  finalSelections       FinalClipSelection[]
+  @@unique([candidateSetId, rank])
+  @@index([candidateSetId, startMs])
+  @@index([workspaceId, transcriptId])
+}
+
+model SemanticRankingSet {
+  id                    String @id @default(uuid()) @db.Uuid
+  workspaceId           String @db.Uuid
+  videoAssetId          String @db.Uuid
+  transcriptId          String @db.Uuid
+  candidateSetId        String @db.Uuid
+  status                SemanticRankingStatus @default(BUILDING)
+  provider              String
+  model                 String
+  rankingVersion        String
+  promptVersion         String
+  rubricVersion         String
+  configurationFingerprint String @unique @db.Char(64)
+  candidateCount        Int @default(0)
+  evaluatedCount        Int @default(0)
+  finalRankedCount      Int @default(0)
+  batchCount            Int @default(0)
+  globalRerankCompleted Boolean @default(false)
+  inputTokens           Int?
+  outputTokens          Int?
+  providerDurationMs    Int @default(0)
+  providerRequestCount  Int @default(0)
+  completedAt           DateTime?
+  failureCode           String?
+  failureMessage        String? @db.VarChar(1000)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  workspace             Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  videoAsset            VideoAsset @relation(fields: [videoAssetId], references: [id], onDelete: Cascade)
+  transcript            Transcript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+  candidateSet          CandidateSet @relation(fields: [candidateSetId], references: [id], onDelete: Cascade)
+  job                   ProcessingJob?
+  scores                SemanticCandidateScore[]
+  finalSelectionSets    FinalClipSelectionSet[]
+  @@index([candidateSetId, status, createdAt(sort: Desc)])
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+model SemanticCandidateScore {
+  id                      String @id @default(uuid()) @db.Uuid
+  rankingSetId            String @db.Uuid
+  clipCandidateId         String @db.Uuid
+  workspaceId             String @db.Uuid
+  semanticRank            Int
+  semanticScore           Float
+  hookScore               Float
+  standaloneScore         Float
+  coherenceScore          Float
+  payoffScore             Float
+  interestScore           Float
+  emotionalIntensityScore Float
+  reason                  String @db.VarChar(500)
+  modelConfidence         Float?
+  createdAt               DateTime @default(now())
+  rankingSet              SemanticRankingSet @relation(fields: [rankingSetId], references: [id], onDelete: Cascade)
+  clipCandidate           ClipCandidate @relation(fields: [clipCandidateId], references: [id], onDelete: Cascade)
+  workspace               Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  finalSelections         FinalClipSelection[]
+  @@unique([rankingSetId, clipCandidateId])
+  @@unique([rankingSetId, semanticRank])
+  @@index([rankingSetId, semanticRank])
+  @@index([workspaceId, clipCandidateId])
+}
+
+model FinalClipSelectionSet {
+  id                       String @id @default(uuid()) @db.Uuid
+  workspaceId              String @db.Uuid
+  videoAssetId             String @db.Uuid
+  transcriptId             String @db.Uuid
+  candidateSetId           String @db.Uuid
+  semanticRankingSetId     String @db.Uuid
+  status                   FinalClipSelectionStatus @default(BUILDING)
+  provider                 String
+  model                    String
+  selectionVersion         String
+  promptVersion            String
+  boundaryOptionsVersion   String
+  configurationFingerprint String @unique @db.Char(64)
+  requestedCandidateCount  Int @default(0)
+  refinedCandidateCount    Int @default(0)
+  selectedClipCount        Int @default(0)
+  inputTokens              Int?
+  outputTokens             Int?
+  providerDurationMs       Int @default(0)
+  providerRequestCount     Int @default(0)
+  completedAt              DateTime?
+  failureCode              String?
+  failureMessage           String? @db.VarChar(1000)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+  workspace                Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  videoAsset               VideoAsset @relation(fields: [videoAssetId], references: [id], onDelete: Cascade)
+  transcript               Transcript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+  candidateSet             CandidateSet @relation(fields: [candidateSetId], references: [id], onDelete: Cascade)
+  semanticRankingSet       SemanticRankingSet @relation(fields: [semanticRankingSetId], references: [id], onDelete: Cascade)
+  job                      ProcessingJob?
+  selections               FinalClipSelection[]
+  clipRenderSets            ClipRenderSet[]
+  @@index([semanticRankingSetId, status, createdAt(sort: Desc)])
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+model FinalClipSelection {
+  id                      String @id @default(uuid()) @db.Uuid
+  selectionSetId          String @db.Uuid
+  clipCandidateId         String @db.Uuid
+  semanticScoreId         String @db.Uuid
+  workspaceId             String @db.Uuid
+  finalRank               Int
+  originalStartMs         Int
+  originalEndMs           Int
+  finalStartMs            Int
+  finalEndMs              Int
+  durationMs              Int
+  selectedRangeOptionId   String @db.VarChar(20)
+  boundaryAdjustmentReason String @db.VarChar(500)
+  text                    String @db.VarChar(10000)
+  createdAt               DateTime @default(now())
+  selectionSet            FinalClipSelectionSet @relation(fields: [selectionSetId], references: [id], onDelete: Cascade)
+  clipCandidate           ClipCandidate @relation(fields: [clipCandidateId], references: [id], onDelete: Cascade)
+  semanticScore           SemanticCandidateScore @relation(fields: [semanticScoreId], references: [id], onDelete: Cascade)
+  workspace               Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  renderedClips           RenderedClip[]
+  @@unique([selectionSetId, clipCandidateId])
+  @@unique([selectionSetId, finalRank])
+  @@index([selectionSetId, finalRank])
+  @@index([workspaceId, clipCandidateId])
+}
+
+model ClipRenderSet {
+  id                       String @id @default(uuid()) @db.Uuid
+  workspaceId              String @db.Uuid
+  videoAssetId             String @db.Uuid
+  finalSelectionSetId      String @db.Uuid
+  status                   ClipRenderStatus @default(BUILDING)
+  renderVersion            String
+  renderProfileVersion     String
+  extractionVersion        String
+  configurationFingerprint String @unique @db.Char(64)
+  requestedClipCount       Int @default(0)
+  renderedClipCount        Int @default(0)
+  ffmpegVersion            String?
+  completedAt              DateTime?
+  failureCode              String?
+  failureMessage           String? @db.VarChar(1000)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+  workspace                Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  videoAsset               VideoAsset @relation(fields: [videoAssetId], references: [id], onDelete: Cascade)
+  finalSelectionSet        FinalClipSelectionSet @relation(fields: [finalSelectionSetId], references: [id], onDelete: Cascade)
+  job                      ProcessingJob?
+  clips                    RenderedClip[]
+  @@index([finalSelectionSetId, status, createdAt(sort: Desc)])
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+model RenderedClip {
+  id                   String @id @default(uuid()) @db.Uuid
+  clipRenderSetId      String @db.Uuid
+  finalClipSelectionId String @db.Uuid
+  artifactId           String @unique @db.Uuid
+  workspaceId          String @db.Uuid
+  finalRank            Int
+  requestedStartMs     Int
+  requestedEndMs       Int
+  requestedDurationMs  Int
+  actualDurationMs     Int
+  width                Int
+  height               Int
+  videoCodec           String
+  audioCodec           String?
+  frameRate            String
+  fileSizeBytes        BigInt
+  sha256               String @db.Char(64)
+  encodeDurationMs     Int
+  createdAt            DateTime @default(now())
+  clipRenderSet        ClipRenderSet @relation(fields: [clipRenderSetId], references: [id], onDelete: Cascade)
+  finalClipSelection   FinalClipSelection @relation(fields: [finalClipSelectionId], references: [id], onDelete: Cascade)
+  artifact             Artifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  workspace            Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  captionSets          CaptionSet[]
+  reframePlanSets      ReframePlanSet[]
+  finalCompositionSets FinalCompositionSet[]
+  enhancedCompositionSets EnhancedCompositionSet[]
+  clipEditRevisions ClipEditRevision[]
+  @@unique([clipRenderSetId, finalClipSelectionId])
+  @@unique([clipRenderSetId, finalRank])
+  @@index([clipRenderSetId, finalRank])
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+model TranscriptSegment {
+  id           String @id @default(uuid()) @db.Uuid
+  transcriptId String @db.Uuid
+  index        Int
+  startMs      Int
+  endMs        Int
+  text         String @db.Text
+  providerId   String?
+  confidence   Float?
+  createdAt    DateTime @default(now())
+  transcript   Transcript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+  words        TranscriptWord[]
+  @@unique([transcriptId, index])
+  @@index([transcriptId, startMs])
+}
+
+model TranscriptWord {
+  id           String @id @default(uuid()) @db.Uuid
+  transcriptId String @db.Uuid
+  segmentId    String? @db.Uuid
+  index        Int
+  text         String
+  startMs      Int
+  endMs        Int
+  confidence   Float?
+  speakerId    String?
+  createdAt    DateTime @default(now())
+  transcript   Transcript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+  segment      TranscriptSegment? @relation(fields: [segmentId], references: [id], onDelete: SetNull)
+  captionCueStarts CaptionCue[] @relation("CaptionCueStartWord")
+  captionCueEnds CaptionCue[] @relation("CaptionCueEndWord")
+  @@unique([transcriptId, index])
+  @@index([transcriptId, startMs])
+  @@index([segmentId])
+}
+
+model CaptionSet {
+  id                       String @id @default(uuid()) @db.Uuid
+  workspaceId              String @db.Uuid
+  renderedClipId           String @db.Uuid
+  transcriptId             String @db.Uuid
+  artifactId               String? @unique @db.Uuid
+  status                   CaptionSetStatus @default(BUILDING)
+  configurationFingerprint String @unique @db.Char(64)
+  generationVersion        String
+  groupingVersion          String
+  serializationVersion     String
+  timingPolicyVersion      String
+  outputFormat             CaptionOutputFormat @default(WEBVTT)
+  language                 String @default("und")
+  storageKey               String
+  sha256                   String? @db.Char(64)
+  sizeBytes                BigInt?
+  cueCount                 Int @default(0)
+  timelineDurationMs       Int
+  completedAt              DateTime?
+  failureCode              String?
+  failureMessage           String? @db.VarChar(1000)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+  workspace                Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  renderedClip             RenderedClip @relation(fields: [renderedClipId], references: [id], onDelete: Cascade)
+  transcript               Transcript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+  artifact                 Artifact? @relation(fields: [artifactId], references: [id], onDelete: SetNull)
+  job                      ProcessingJob?
+  cues                     CaptionCue[]
+  finalCompositionSets     FinalCompositionSet[]
+  enhancedCompositionSets  EnhancedCompositionSet[]
+  clipEditRevisions ClipEditRevision[]
+  @@index([renderedClipId, status, createdAt(sort: Desc)])
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+model CaptionCue {
+  id                   String @id @default(uuid()) @db.Uuid
+  captionSetId         String @db.Uuid
+  workspaceId          String @db.Uuid
+  sequence             Int
+  startMs              Int
+  endMs                Int
+  text                 String @db.VarChar(1000)
+  sourceStartWordId    String @db.Uuid
+  sourceEndWordId      String @db.Uuid
+  sourceStartWordIndex Int
+  sourceEndWordIndex   Int
+  createdAt            DateTime @default(now())
+  captionSet           CaptionSet @relation(fields: [captionSetId], references: [id], onDelete: Cascade)
+  workspace            Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  sourceStartWord      TranscriptWord @relation("CaptionCueStartWord", fields: [sourceStartWordId], references: [id], onDelete: Restrict)
+  sourceEndWord        TranscriptWord @relation("CaptionCueEndWord", fields: [sourceEndWordId], references: [id], onDelete: Restrict)
+  clipEditOverrides    ClipEditCaptionOverride[]
+  @@unique([captionSetId, sequence])
+  @@index([captionSetId, startMs])
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+model ReframePlanSet {
+  id                       String @id @default(uuid()) @db.Uuid
+  workspaceId              String @db.Uuid
+  renderedClipId           String @db.Uuid
+  status                   ReframePlanStatus @default(BUILDING)
+  targetAspectNumerator    Int
+  targetAspectDenominator  Int
+  analysisVersion          String
+  plannerVersion           String
+  trackingVersion          String
+  compressionVersion       String
+  providerType             String
+  providerModel            String?
+  providerVersion          String
+  configurationFingerprint String @unique @db.Char(64)
+  sourceWidth              Int
+  sourceHeight             Int
+  sourceDurationMs         Int
+  sampleIntervalMs         Int
+  sampledFrameCount        Int @default(0)
+  analyzedFrameCount       Int @default(0)
+  keyframeCount            Int @default(0)
+  analysisDurationMs       Int?
+  inferenceDurationMs      Int?
+  executionProvider        String?
+  completedAt              DateTime?
+  failureCode              String?
+  failureMessage           String? @db.VarChar(1000)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+  workspace                Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  renderedClip             RenderedClip @relation(fields: [renderedClipId], references: [id], onDelete: Cascade)
+  job                      ProcessingJob?
+  keyframes                ReframeKeyframe[]
+  finalCompositionSets     FinalCompositionSet[]
+  enhancedCompositionSets  EnhancedCompositionSet[]
+  clipEditRevisions ClipEditRevision[]
+  @@index([renderedClipId, status, createdAt(sort: Desc)])
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+model ReframeKeyframe {
+  id               String @id @default(uuid()) @db.Uuid
+  reframePlanSetId String @db.Uuid
+  workspaceId      String @db.Uuid
+  sequence         Int
+  timestampMs      Int
+  cropX            Int
+  cropY            Int
+  cropWidth        Int
+  cropHeight       Int
+  focusX           Float
+  focusY           Float
+  confidence       Float?
+  strategy         ReframeStrategy
+  sceneCut         Boolean @default(false)
+  createdAt        DateTime @default(now())
+  reframePlanSet   ReframePlanSet @relation(fields: [reframePlanSetId], references: [id], onDelete: Cascade)
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@unique([reframePlanSetId, sequence])
+  @@unique([reframePlanSetId, timestampMs])
+  @@index([reframePlanSetId, timestampMs])
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+model FinalCompositionSet {
+  id                       String @id @default(uuid()) @db.Uuid
+  workspaceId              String @db.Uuid
+  renderedClipId           String @db.Uuid
+  captionSetId             String @db.Uuid
+  reframePlanSetId         String @db.Uuid
+  status                   FinalCompositionStatus @default(BUILDING)
+  configurationFingerprint String @unique @db.Char(64)
+  compositionVersion       String
+  renderProfileVersion     String
+  cropInterpolationVersion String
+  captionStyleVersion      String
+  outputWidth              Int @default(1080)
+  outputHeight             Int @default(1920)
+  requestedDurationMs      Int
+  cueCount                 Int @default(0)
+  keyframeCount            Int @default(0)
+  ffmpegVersion            String?
+  completedAt              DateTime?
+  failureCode              String?
+  failureMessage           String? @db.VarChar(1000)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+  workspace                Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  renderedClip             RenderedClip @relation(fields: [renderedClipId], references: [id], onDelete: Cascade)
+  captionSet               CaptionSet @relation(fields: [captionSetId], references: [id], onDelete: Cascade)
+  reframePlanSet           ReframePlanSet @relation(fields: [reframePlanSetId], references: [id], onDelete: Cascade)
+  job                      ProcessingJob?
+  video                    FinalRenderedVideo?
+  @@index([renderedClipId, status, createdAt(sort: Desc)])
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+model FinalRenderedVideo {
+  id                    String @id @default(uuid()) @db.Uuid
+  finalCompositionSetId String @unique @db.Uuid
+  artifactId            String @unique @db.Uuid
+  workspaceId           String @db.Uuid
+  width                 Int
+  height                Int
+  durationMs            Int
+  videoCodec            String
+  audioCodec            String?
+  pixelFormat           String
+  frameRate             String
+  fileSizeBytes         BigInt
+  sha256                String @db.Char(64)
+  encodeDurationMs      Int
+  createdAt             DateTime @default(now())
+  finalCompositionSet   FinalCompositionSet @relation(fields: [finalCompositionSetId], references: [id], onDelete: Cascade)
+  artifact              Artifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  workspace             Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+model EnhancedCompositionSet {
+  id                       String @id @default(uuid()) @db.Uuid
+  workspaceId              String @db.Uuid
+  renderedClipId           String @db.Uuid
+  captionSetId             String @db.Uuid
+  reframePlanSetId         String @db.Uuid
+  status                   EnhancedCompositionStatus @default(BUILDING)
+  presentationProfile      CaptionPresentationProfileId
+  configurationFingerprint String @unique @db.Char(64)
+  compositionVersion       String
+  renderProfileVersion     String
+  presentationVersion      String
+  layoutVersion            String
+  wordHighlightVersion     String
+  cropInterpolationVersion String
+  outputWidth              Int @default(1080)
+  outputHeight             Int @default(1920)
+  requestedDurationMs      Int
+  cueCount                 Int @default(0)
+  highlightableWordCount   Int @default(0)
+  fallbackCueCount         Int @default(0)
+  keyframeCount            Int @default(0)
+  ffmpegVersion            String?
+  completedAt              DateTime?
+  failureCode              String?
+  failureMessage           String? @db.VarChar(1000)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+  workspace                Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  renderedClip             RenderedClip @relation(fields: [renderedClipId], references: [id], onDelete: Cascade)
+  captionSet               CaptionSet @relation(fields: [captionSetId], references: [id], onDelete: Cascade)
+  reframePlanSet           ReframePlanSet @relation(fields: [reframePlanSetId], references: [id], onDelete: Cascade)
+  job                      ProcessingJob?
+  video                    EnhancedRenderedVideo?
+  @@index([renderedClipId, status, createdAt(sort: Desc)])
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+model EnhancedRenderedVideo {
+  id                       String @id @default(uuid()) @db.Uuid
+  enhancedCompositionSetId String @unique @db.Uuid
+  artifactId               String @unique @db.Uuid
+  workspaceId              String @db.Uuid
+  width                    Int
+  height                   Int
+  durationMs               Int
+  videoCodec               String
+  audioCodec               String?
+  pixelFormat              String
+  frameRate                String
+  fileSizeBytes            BigInt
+  sha256                   String @db.Char(64)
+  encodeDurationMs         Int
+  realTimeFactor           Float
+  createdAt                DateTime @default(now())
+  enhancedCompositionSet   EnhancedCompositionSet @relation(fields: [enhancedCompositionSetId], references: [id], onDelete: Cascade)
+  artifact                 Artifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  workspace                Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@index([workspaceId, createdAt(sort: Desc)])
+}
+
+model ClipEditRevision {
+  id                         String @id @default(uuid()) @db.Uuid
+  workspaceId                String @db.Uuid
+  projectWorkflowClipId      String @db.Uuid
+  revisionNumber             Int
+  parentRevisionId           String? @db.Uuid
+  baseRenderedClipId         String @db.Uuid
+  baseCaptionSetId           String @db.Uuid
+  baseReframePlanSetId       String @db.Uuid
+  editSpecVersion            String @db.VarChar(64)
+  trimStartMs                Int
+  trimEndMs                  Int
+  captionsEnabled            Boolean @default(true)
+  captionPresentationProfile CaptionPresentationProfileId @default(BOLD_HIGHLIGHT)
+  cropMode                   ClipEditCropMode @default(AUTO)
+  manualCenterX              Float?
+  manualCenterY              Float?
+  configurationFingerprint   String @unique @db.Char(64)
+  createdByUserId            String @db.Uuid
+  createdAt                  DateTime @default(now())
+  workspace                  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectWorkflowClip        ProjectWorkflowClip @relation(fields: [projectWorkflowClipId], references: [id], onDelete: Cascade)
+  parentRevision             ClipEditRevision? @relation("ClipEditRevisionParent", fields: [parentRevisionId], references: [id], onDelete: SetNull)
+  childRevisions             ClipEditRevision[] @relation("ClipEditRevisionParent")
+  baseRenderedClip           RenderedClip @relation(fields: [baseRenderedClipId], references: [id], onDelete: Restrict)
+  baseCaptionSet             CaptionSet @relation(fields: [baseCaptionSetId], references: [id], onDelete: Restrict)
+  baseReframePlanSet         ReframePlanSet @relation(fields: [baseReframePlanSetId], references: [id], onDelete: Restrict)
+  createdBy                  User @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+  captionOverrides           ClipEditCaptionOverride[]
+  render                     ClipEditRender?
+  @@unique([projectWorkflowClipId, revisionNumber])
+  @@index([workspaceId, projectWorkflowClipId, createdAt(sort: Desc)])
+}
+
+model ClipEditCaptionOverride {
+  id              String @id @default(uuid()) @db.Uuid
+  revisionId      String @db.Uuid
+  captionCueId    String @db.Uuid
+  replacementText String @db.VarChar(1000)
+  createdAt       DateTime @default(now())
+  revision        ClipEditRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  captionCue      CaptionCue @relation(fields: [captionCueId], references: [id], onDelete: Restrict)
+  @@unique([revisionId, captionCueId])
+  @@index([captionCueId])
+}
+
+model ClipEditRender {
+  id                  String @id @default(uuid()) @db.Uuid
+  workspaceId         String @db.Uuid
+  revisionId          String @unique @db.Uuid
+  artifactId          String? @unique @db.Uuid
+  status              ClipEditRenderStatus @default(BUILDING)
+  renderVersion       String @db.VarChar(64)
+  requestedDurationMs Int
+  width               Int?
+  height              Int?
+  durationMs          Int?
+  videoCodec          String?
+  audioCodec          String?
+  pixelFormat         String?
+  frameRate           String?
+  fileSizeBytes       BigInt?
+  sha256              String? @db.Char(64)
+  encodeDurationMs    Int?
+  ffmpegVersion       String?
+  completedAt         DateTime?
+  failureCode         String?
+  failureMessage      String? @db.VarChar(1000)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  workspace           Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  revision            ClipEditRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  artifact            Artifact? @relation(fields: [artifactId], references: [id], onDelete: SetNull)
+  job                 ProcessingJob?
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([status, updatedAt])
+}
+
+model Project {
+  id                 String @id @default(uuid()) @db.Uuid
+  workspaceId        String @db.Uuid
+  createdByUserId    String @db.Uuid
+  title              String @db.VarChar(160)
+  sourceVideoAssetId String? @db.Uuid
+  status             ProjectStatus @default(DRAFT)
+  archivedAt         DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy          User @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+  workflowRuns       ProjectWorkflowRun[]
+  mediaImports       MediaImport[]
+  @@index([workspaceId, updatedAt(sort: Desc)])
+  @@index([workspaceId, status])
+}
+
+model MediaImport {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  requestedByUserId String @db.Uuid
+  sourceUrl String @db.Text
+  normalizedUrl String @db.Text
+  fingerprint String @unique @db.Char(64)
+  displayUrl String @db.Text
+  provider String @db.VarChar(100)
+  status MediaImportStatus @default(PENDING)
+  downloadedBytes BigInt @default(0)
+  expectedBytes BigInt?
+  attemptCount Int @default(0)
+  failureCode String? @db.VarChar(100)
+  failureMessage String? @db.VarChar(1000)
+  completedAt DateTime?
+  videoAssetId String? @unique @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requestedBy User @relation(fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  videoAsset VideoAsset? @relation(fields: [videoAssetId], references: [id], onDelete: SetNull)
+  job ProcessingJob?
+  @@index([workspaceId, projectId, createdAt(sort: Desc)])
+  @@index([status, updatedAt])
+}
+
+model ProjectWorkflowRun {
+  id                       String @id @default(uuid()) @db.Uuid
+  workspaceId              String @db.Uuid
+  projectId                String @db.Uuid
+  sourceVideoAssetId       String @db.Uuid
+  status                   ProjectWorkflowStatus @default(QUEUED)
+  workflowVersion          String
+  targetOutputProfile      WorkflowTargetOutputProfile @default(ENHANCED)
+  presentationProfile      CaptionPresentationProfileId @default(BOLD_HIGHLIGHT)
+  configurationFingerprint String @unique @db.Char(64)
+  currentStage             String @default("MEDIA_INGESTION")
+  progress                 Int @default(0)
+  transcriptId             String? @db.Uuid
+  candidateSetId           String? @db.Uuid
+  semanticRankingSetId     String? @db.Uuid
+  finalSelectionSetId      String? @db.Uuid
+  clipRenderSetId          String? @db.Uuid
+  startedAt                DateTime?
+  completedAt              DateTime?
+  cancelledAt              DateTime?
+  failureStage             String?
+  failureCode              String?
+  failureMessage           String? @db.VarChar(1000)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+  workspace                Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project                  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  clips                    ProjectWorkflowClip[]
+  @@index([projectId, createdAt(sort: Desc)])
+  @@index([status, updatedAt])
+  @@index([workspaceId, updatedAt(sort: Desc)])
+}
+
+model ProjectWorkflowClip {
+  id                       String @id @default(uuid()) @db.Uuid
+  workspaceId              String @db.Uuid
+  workflowRunId            String @db.Uuid
+  renderedClipId           String @db.Uuid
+  finalRank                Int
+  status                   ProjectWorkflowClipStatus @default(WAITING)
+  captionSetId             String? @db.Uuid
+  reframePlanSetId         String? @db.Uuid
+  enhancedCompositionSetId String? @db.Uuid
+  failureCode              String?
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+  workspace                Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workflowRun              ProjectWorkflowRun @relation(fields: [workflowRunId], references: [id], onDelete: Cascade)
+  editRevisions            ClipEditRevision[]
+  @@unique([workflowRunId, renderedClipId])
+  @@unique([workflowRunId, finalRank])
+  @@index([workspaceId, status])
+}
+
+model MediaMetadata {
+  id                 String @id @default(uuid()) @db.Uuid
+  videoAssetId       String @db.Uuid
+  sourceSha256       String @db.Char(64)
+  inspectionVersion  String
+  containerFormat    String
+  durationMs         BigInt
+  bitRate             BigInt?
+  sizeBytes           BigInt
+  videoStreamCount    Int
+  audioStreamCount    Int
+  videoCodec          String
+  audioCodec          String?
+  width               Int
+  height              Int
+  displayAspectRatio  String?
+  frameRate           String
+  pixelFormat         String?
+  sampleRate          Int?
+  channelCount        Int?
+  rotationDegrees     Int @default(0)
+  streamDurationMs    BigInt?
+  createdAt           DateTime @default(now())
+  videoAsset          VideoAsset @relation(fields: [videoAssetId], references: [id], onDelete: Cascade)
+  @@unique([videoAssetId, inspectionVersion])
+  @@index([sourceSha256])
+}

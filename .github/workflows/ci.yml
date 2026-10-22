@@ -1,0 +1,55 @@
+name: CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CI: 'true'
+      # CPU runtime is bundled. Deterministic CI must not download optional CUDA EPs.
+      ONNXRUNTIME_NODE_INSTALL: skip
+      DATABASE_URL: postgresql://clip_dev:clip_dev_password@localhost:5432/clip_integration_ci
+      COMPOSE_PROJECT_NAME: clip-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      NEXT_PUBLIC_AUTH_MODE: session
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.10.0
+          cache: pnpm
+      - name: Install deterministic media prerequisites
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm db:validate
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - name: Start job-owned disposable dependencies
+        run: docker compose -f infrastructure/compose.ci.yml up -d --wait --wait-timeout 120
+      - name: Full isolated integration suite
+        run: pnpm test:integration
+      - name: Production applications and shared packages
+        run: pnpm build
+      - name: Explicit provider exclusions
+        if: always()
+        run: |
+          echo 'Real Whisper, Ollama/Qwen, vision-model and paid-provider opt-in tests are intentionally not enabled. Vitest reports their skips; deterministic integration tests are not filtered.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'No Stripe credentials or canonical/staging database access are supplied.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove only this job Compose project
+        if: always()
+        run: docker compose -f infrastructure/compose.ci.yml down --volumes --remove-orphans

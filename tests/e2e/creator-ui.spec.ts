@@ -1,0 +1,22 @@
+import {test,expect} from '@playwright/test';
+import {authenticateCreator} from './mfa.js';
+import {captureCreator} from './creator-visual.js';
+test('creator overview, compact dialog, library and account surfaces remain accessible across viewports',async({page})=>{
+ const account=await authenticateCreator(page,'UI Acceptance Creator');
+ await page.goto(`/dashboard?workspace=${account.workspaceId}`);await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
+ await expect(page.getByLabel('Workspace overview')).toContainText('Projects');await captureCreator(page,'overview');
+ await page.goto(`/projects?workspace=${account.workspaceId}`);await expect(page.getByLabel('Current workspace')).toHaveValue(account.workspaceId);
+ await captureCreator(page,'projects-empty');await page.getByRole('button',{name:'New project'}).first().click();
+ await expect(page.getByRole('dialog')).toBeVisible();await expect(page.getByLabel('Project title')).toBeFocused();await page.keyboard.press('Shift+Tab');await expect(page.getByRole('button',{name:'Close',exact:true})).toBeFocused();await page.keyboard.press('Tab');await expect(page.getByLabel('Project title')).toBeFocused();await captureCreator(page,'create-project');
+ await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.getByRole('button',{name:'New project'}).first()).toBeFocused();
+ await page.getByRole('button',{name:'New project'}).first().click();await page.getByLabel('Project title').fill('A long but readable project title for a creator workspace');await page.getByRole('button',{name:'Create Project',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'A long but readable project title for a creator workspace'})).toBeVisible();await captureCreator(page,'upload');
+ await page.getByRole('tab',{name:'Paste link'}).click();await expect(page.getByLabel('Import from link')).toBeVisible();await captureCreator(page,'url-import');
+ await page.goto(`/projects?workspace=${account.workspaceId}`);await page.getByLabel('Search projects').fill('no matching title');await expect(page.getByRole('heading',{name:'No matching projects'})).toBeVisible();await page.getByRole('button',{name:'Clear filters'}).click();await expect(page.getByRole('link').filter({hasText:'A long but readable project title'})).toBeVisible();await captureCreator(page,'projects-populated');
+ const projectsUrl=`${process.env.NEXT_PUBLIC_API_URL}/projects`;await page.route(projectsUrl,route=>route.fulfill({status:503,json:{message:'Temporarily unavailable'}}));await page.reload();await expect(page.getByRole('heading',{name:'Projects are unavailable'})).toBeVisible();await page.unroute(projectsUrl);await page.getByRole('button',{name:'Retry loading projects'}).click();await expect(page.getByRole('link').filter({hasText:'A long but readable project title'})).toBeVisible();
+ await page.goto(`/pricing?workspace=${account.workspaceId}`);for(const amount of ['$12.99','$29.99','$59.99'])await expect(page.getByRole('heading').filter({hasText:amount})).toBeVisible();await captureCreator(page,'plans');
+ await page.goto(`/usage?workspace=${account.workspaceId}`);await expect(page.getByRole('heading',{name:'Concurrent processing'})).toBeVisible();await captureCreator(page,'usage');
+ await page.goto('/security');await expect(page.getByRole('heading',{name:'Active sessions'})).toBeVisible();await captureCreator(page,'security');
+ await page.setViewportSize({width:375,height:844});await page.getByRole('button',{name:'Open navigation'}).click();await expect(page.locator('.app-content')).toHaveAttribute('inert','');await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'Open navigation'})).toBeFocused();await page.getByRole('button',{name:'Open navigation'}).click();await page.getByRole('button',{name:/Signed in as UI Acceptance/}).click();await page.getByRole('menuitem',{name:'Log out'}).click();await expect(page).toHaveURL(/\/login$/);
+ expect((await page.request.get(`${process.env.NEXT_PUBLIC_API_URL}/auth/me`)).status()).toBe(401);
+});

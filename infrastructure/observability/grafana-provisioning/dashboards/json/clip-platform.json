@@ -1,0 +1,21 @@
+{
+  "annotations": { "list": [] },
+  "editable": false,
+  "panels": [
+    { "type": "timeseries", "title": "API request rate", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 }, "targets": [{ "expr": "sum(rate(clip_http_requests_total[5m])) by (method, route, status)", "legendFormat": "{{method}} {{route}} {{status}}" }] },
+    { "type": "timeseries", "title": "API latency", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 }, "targets": [{ "expr": "sum(rate(clip_http_request_duration_seconds_sum[5m])) by (route) / clamp_min(sum(rate(clip_http_request_duration_seconds_count[5m])) by (route), 0.001)", "legendFormat": "{{route}}" }] },
+    { "type": "timeseries", "title": "Outbox backlog and age", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 }, "targets": [{ "expr": "clip_outbox_pending", "legendFormat": "pending" }, { "expr": "clip_outbox_oldest_pending_age_seconds", "legendFormat": "oldest seconds" }] },
+    { "type": "timeseries", "title": "Queue depth", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 }, "targets": [{ "expr": "clip_queue_jobs", "legendFormat": "{{queue}} {{state}}" }] },
+    { "type": "timeseries", "title": "Jobs and workflows", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 }, "targets": [{ "expr": "clip_processing_jobs", "legendFormat": "jobs {{type}} {{status}}" }, { "expr": "clip_workflow_runs", "legendFormat": "workflows {{status}}" }] },
+    { "type": "timeseries", "title": "Email and quota operations", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 }, "targets": [{ "expr": "clip_email_deliveries", "legendFormat": "email {{purpose}} {{status}}" }, { "expr": "clip_usage_reservations", "legendFormat": "quota {{metric}} {{status}}" }] },
+    { "type": "stat", "title": "Worker ready", "gridPos": { "h": 5, "w": 6, "x": 0, "y": 24 }, "targets": [{ "expr": "clip_worker_up" }] },
+    { "type": "stat", "title": "Active FFmpeg processes", "gridPos": { "h": 5, "w": 6, "x": 6, "y": 24 }, "targets": [{ "expr": "clip_worker_active_media_processes" }] }
+  ],
+  "schemaVersion": 41,
+  "tags": ["clip-platform", "phase-2d"],
+  "templating": { "list": [] },
+  "time": { "from": "now-6h", "to": "now" },
+  "title": "Clip Platform Operations",
+  "uid": "clip-platform-operations",
+  "version": 1
+}

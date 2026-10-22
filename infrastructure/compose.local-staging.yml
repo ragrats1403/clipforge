@@ -1,0 +1,22 @@
+# Loopback-only rehearsal of the production images; no development volumes.
+services:
+  proxy:
+    ports: !override ["127.0.0.1:8443:443"]
+  local-smtp:
+    image: axllent/mailpit:v1.27
+    environment: { MP_DATABASE: /data/mailpit.db }
+    volumes: [local-mailpit-data:/data]
+    ports: ["127.0.0.1:18025:8025"]
+    restart: unless-stopped
+  api:
+    mem_limit: 768m
+  worker:
+    mem_limit: 2g
+  web:
+    mem_limit: 768m
+  postgres:
+    mem_limit: 768m
+  redis:
+    mem_limit: 256m
+volumes:
+  local-mailpit-data: {}

@@ -1,0 +1,24 @@
+# Local Linux rehearsal shares only this project's network namespace, not host ports.
+# Services retain localhost endpoints expected by deterministic integration fixtures.
+services:
+  runner:
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile.ci
+    mem_limit: 4g
+  postgres:
+    network_mode: service:runner
+    ports: !reset []
+    depends_on: [runner]
+  redis:
+    network_mode: service:runner
+    ports: !reset []
+    depends_on: [runner]
+  minio:
+    network_mode: service:runner
+    ports: !reset []
+    depends_on: [runner]
+  mailpit:
+    network_mode: service:runner
+    ports: !reset []
+    depends_on: [runner]

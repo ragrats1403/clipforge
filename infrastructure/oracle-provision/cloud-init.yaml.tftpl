@@ -1,0 +1,44 @@
+#cloud-config
+hostname: ${hostname}
+manage_etc_hosts: true
+package_update: true
+packages:
+  - ca-certificates
+  - curl
+  - git
+  - jq
+  - openssl
+  - ufw
+
+write_files:
+  - path: /usr/local/sbin/install-clip-docker.sh
+    owner: root:root
+    permissions: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      if ! command -v docker >/dev/null 2>&1; then
+        install -m 0755 -d /etc/apt/keyrings
+        curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+        chmod a+r /etc/apt/keyrings/docker.asc
+        arch="$(dpkg --print-architecture)"
+        codename="$(. /etc/os-release && printf '%s' "$VERSION_CODENAME")"
+        printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu %s stable\n' "$arch" "$codename" > /etc/apt/sources.list.d/docker.list
+        apt-get update
+        DEBIAN_FRONTEND=noninteractive apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+      fi
+      systemctl enable --now docker
+      usermod -aG docker ubuntu
+
+runcmd:
+  - [mkdir, -p, /opt/clip-app/repo, /opt/clip-app/env, /opt/clip-app/backups, /opt/clip-app/models, /opt/clip-app/maintenance]
+  - [chown, -R, "ubuntu:ubuntu", /opt/clip-app]
+  - [/usr/local/sbin/install-clip-docker.sh]
+  - [ufw, allow, OpenSSH]
+  - [ufw, allow, "80/tcp"]
+  - [ufw, allow, "443/tcp"]
+  - [ufw, default, deny, incoming]
+  - [ufw, default, allow, outgoing]
+  - [ufw, --force, enable]
+
+final_message: "OCI staging host bootstrap complete after $UPTIME seconds"

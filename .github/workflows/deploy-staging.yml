@@ -1,0 +1,18 @@
+name: Staging deployment (disabled)
+on:
+  workflow_dispatch:
+    inputs:
+      release_manifest_digest:
+        description: Approved immutable release-manifest digest; not executable yet
+        required: true
+        type: string
+permissions: {}
+jobs:
+  deployment-not-authorized:
+    if: ${{ false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - run: exit 1
+# Deliberately no checkout, cloud SDK, OIDC permission, credentials, SSH or host commands.
+# Enabling requires a separate approved target/WIF/IAM/host-wrapper implementation.

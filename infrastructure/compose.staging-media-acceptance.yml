@@ -1,0 +1,18 @@
+# Explicit private HTTP fixtures, not real inference. No published provider ports.
+services:
+  acceptance-media-provider:
+    image: node:24-alpine
+    command: [node, /fixture/provider.mjs]
+    volumes: [../tests/e2e/staging-media-provider.mjs:/fixture/provider.mjs:ro]
+    mem_limit: 128m
+    restart: "no"
+  worker:
+    environment:
+      TRANSCRIPTION_ENDPOINT: http://acceptance-media-provider:8080/transcribe
+      TRANSCRIPTION_MODEL: staging-http-fixture-v1
+      SEMANTIC_ENDPOINT: http://acceptance-media-provider:8080/chat
+      SEMANTIC_MODEL: staging-http-fixture-v1
+      SEMANTIC_STRUCTURED_OUTPUT_MODE: strict-json-schema
+      FINAL_MAX_CLIPS: "1"
+    depends_on:
+      acceptance-media-provider: { condition: service_started }

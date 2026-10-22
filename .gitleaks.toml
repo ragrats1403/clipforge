@@ -1,0 +1,20 @@
+title = "ClipForge source audit"
+
+[extend]
+useDefault = true
+
+# Public development-only value; production explicitly rejects it.
+[[allowlists]]
+description = "Published development MFA constant and production rejection check"
+condition = "AND"
+paths = ['''(?:^|/)(?:\.env\.example|packages/config/src/index\.ts)$''']
+regexTarget = "secret"
+regexes = ['''^ZGV2ZWxvcG1lbnQtbWZhLWtleS0zMi1ieXRlcyEhISE=$''']
+
+# Deliberately predictable unit-test keys, never deployment credentials.
+[[allowlists]]
+description = "Deterministic unit-test signing and encryption fixtures"
+condition = "AND"
+paths = ['''(?:^|/)tests/unit/(?:auth-security|account-actions)\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^0123456789abcdef0123456789abcdef$''', '''^MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=$''']

@@ -1,0 +1,7 @@
+import 'dotenv/config';
+import {createPrismaClient} from '@clip/database';
+import {provisionOwnerAccount} from '../apps/api/src/owner-provisioning.js';
+const required=(name:string)=>{const value=process.env[name];if(!value)throw new Error(`${name} is required`);return value};
+if(process.env.NODE_ENV==='production'&&process.env.CLIPFORGE_ALLOW_PRODUCTION_ADMIN_PROVISIONING!=='true')throw new Error('Administrator provisioning requires the explicit trusted production override');
+async function main(){const db=createPrismaClient(required('DATABASE_URL'));try{const result=await provisionOwnerAccount(db,{email:required('CLIPFORGE_ADMIN_EMAIL'),password:required('CLIPFORGE_ADMIN_PASSWORD'),displayName:required('CLIPFORGE_ADMIN_DISPLAY_NAME')});await db.$transaction(async tx=>{await tx.user.update({where:{id:result.userId},data:{isSystemAdmin:true}});await tx.securityAuditEvent.create({data:{userId:result.userId,type:'SESSION_REVOKED',metadata:{reason:'administrator privilege provisioned; MFA enrollment required'}}});await tx.session.updateMany({where:{userId:result.userId,revokedAt:null},data:{revokedAt:new Date()}})});console.log(JSON.stringify({status:'administrator-ready-mfa-enrollment-required',userId:result.userId,workspaceId:result.workspaceId}))}finally{await db.$disconnect()}}
+void main().catch(error=>{console.error(error instanceof Error?error.message:'Administrator provisioning failed');process.exitCode=1});

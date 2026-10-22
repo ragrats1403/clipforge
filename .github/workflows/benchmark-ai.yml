@@ -1,0 +1,20 @@
+name: Real AI benchmark (disabled)
+on:
+  workflow_dispatch:
+    inputs:
+      approved_fixture:
+        description: Approved staging fixture identity; not executable yet
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: approved-staging-ai-benchmark
+  cancel-in-progress: false
+jobs:
+  benchmark-not-authorized:
+    if: ${{ false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - run: exit 1
+# No inference, provisioning, payments, remote access, or credentials are available.

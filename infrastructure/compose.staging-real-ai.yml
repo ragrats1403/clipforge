@@ -1,0 +1,44 @@
+# Real CPU Faster-Whisper, host GPU Qwen. No public inference ports.
+x-real-ai-environment: &real-ai
+  TRANSCRIPTION_PROVIDER: whisper-http
+  TRANSCRIPTION_ENDPOINT: http://staging-whisper:8000/v1/audio/transcriptions
+  TRANSCRIPTION_MODEL: Systran/faster-whisper-base.en
+  TRANSCRIPTION_TIMEOUT_MS: "180000"
+  SEMANTIC_PROVIDER: openai-compatible
+  SEMANTIC_ENDPOINT: http://host.docker.internal:11434/v1/chat/completions
+  SEMANTIC_MODEL: qwen3:8b
+  SEMANTIC_TIMEOUT_MS: "180000"
+  SEMANTIC_STRUCTURED_OUTPUT_MODE: strict-json-schema
+  SEMANTIC_SEED: "42"
+  SEMANTIC_REASONING_EFFORT: none
+  SEMANTIC_MAX_OUTPUT_TOKENS: "1024"
+  SEMANTIC_BATCH_SIZE: "2"
+  MAX_FINAL_CANDIDATES: "8"
+  SEMANTIC_SHORTLIST_SIZE: "4"
+  TOP_SEMANTIC_CANDIDATES: "4"
+  REFINEMENT_BATCH_SIZE: "1"
+  # 8 GB host: bounded evidence avoids Ollama's observed 2,050-token truncation.
+  # Real two-batch comparison is recorded in PHASE_3F_1D.md; prompt/model unchanged.
+  REFINEMENT_MAX_RANGE_OPTIONS: "3"
+  FINAL_MAX_CLIPS: "2"
+  WORKER_CONCURRENCY: "1"
+services:
+  staging-whisper:
+    image: fedirz/faster-whisper-server@sha256:760e5e43d427dc6cfbbc4731934b908b7de9c7e6d5309c6a1f0c8c923a5b6030
+    environment:
+      WHISPER__MODEL: Systran/faster-whisper-base.en
+      WHISPER__INFERENCE_DEVICE: cpu
+      WHISPER__COMPUTE_TYPE: int8
+      WHISPER__CPU_THREADS: "2"
+    volumes: [staging-whisper-cache:/root/.cache/huggingface]
+    mem_limit: 2g
+    cpus: 2
+    restart: unless-stopped
+  api:
+    environment: *real-ai
+  worker:
+    environment: *real-ai
+    depends_on:
+      staging-whisper: { condition: service_started }
+volumes:
+  staging-whisper-cache: {}

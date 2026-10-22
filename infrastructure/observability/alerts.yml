@@ -1,0 +1,6 @@
+groups:
+  - name: clip-platform
+    rules:
+      - { alert: ClipServiceDown, expr: "up == 0", for: 2m, labels: { severity: critical }, annotations: { summary: "Clip service is unavailable" } }
+      - { alert: OutboxBacklogOld, expr: "clip_outbox_oldest_pending_age_seconds > 300", for: 5m, labels: { severity: warning }, annotations: { summary: "Durable outbox delivery is delayed" } }
+      - { alert: QueueBacklogHigh, expr: "sum(clip_queue_jobs{state=\"waiting\"}) > 100", for: 10m, labels: { severity: warning }, annotations: { summary: "Worker queue backlog is high" } }
