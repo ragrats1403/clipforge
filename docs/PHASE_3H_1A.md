@@ -1,5 +1,21 @@
 # Phase 3H.1A — remote GitHub CI and GHCR verification
 
+## Initial commit receipt — 2026-10-22
+
+- Initial source commit: `0cb470a30da92c087b0a350c3b4dad6770104ff9`.
+- Message: `chore: initialize ClipForge repository and CI/CD foundation`.
+- Branch: `main`; remote: `https://github.com/ragrats1403/clipforge.git`.
+- Committed selection: **454 text files, 2,808,145 bytes** in the initial index.
+- Final exact-index Gitleaks scan: **PASS — zero remaining findings**.
+- `git diff --cached --check`: **PASS**; focused tests **9/9 PASS**;
+  ESLint of the new Git-boundary regression test: **PASS**.
+- This receipt is recorded in a separate local documentation-only commit, so the
+  initial source commit SHA remains accurate without a self-referential hash.
+- **No push performed. Explicit user approval is required before first push.**
+- GitHub CI: **NOT RUN**. GHCR: **NOT RUN**. Cloud deployment: **NOT RUN**.
+- Audit tooling/report copies are ignored; source snapshots are moved outside the
+  checkout to prevent duplicate test discovery. Local private data is preserved.
+
 ## Completed initial source audit — 2026-10-22
 
 This section supersedes the historical blocked/incomplete findings below.
