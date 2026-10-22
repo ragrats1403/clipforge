@@ -23,7 +23,8 @@ services:
       timeout: 3s
       retries: 30
   minio:
-    image: quay.io/minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    # CI-only community fork; never attach canonical or staging storage volumes.
+    image: docker.io/pgsty/silo:RELEASE.2026-10-18T00-00-00Z@sha256:2636fc4155d9a7e41ff58cdb65ddd13ba9304e67184e13c25bc5cb34016269d7
     command: server /data
     environment:
       MINIO_ROOT_USER: clip_dev_access

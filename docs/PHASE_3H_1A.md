@@ -1,5 +1,275 @@
 # Phase 3H.1A — remote GitHub CI and GHCR verification
 
+## Phase 3H.1B — CI-only storage dependency repair (2026-10-22)
+
+### Decision and provenance
+
+The first hosted run's failure is confirmed in the preceding push evidence:
+the `quay.io/minio/minio` pinned manifest cannot be pulled (401). A public
+registry HEAD request and local manifest inspection reproduced that failure.
+Only `infrastructure/compose.ci.yml` changes server image. Production/staging
+Compose files, backup scripts, S3 runtime implementation and persisted data are
+unchanged. This is a disposable test dependency decision, not a storage migration.
+
+Selected publisher-maintained community fork:
+`docker.io/pgsty/silo:RELEASE.2026-10-18T00-00-00Z@sha256:2636fc4155d9a7e41ff58cdb65ddd13ba9304e67184e13c25bc5cb34016269d7`.
+
+- OCI index includes Linux amd64; corresponding platform manifest:
+  `sha256:706e0d419d23bdab663486044165fb4de1ee6b82885a8637b2935216fb2286ec`.
+- Actual downloaded image reports Linux amd64, release above, source repository
+  `https://github.com/pgsty/silo`, source revision
+  `0cd388c666f8211f552604ae73448a066e9c25ce`, AGPL-3.0-or-later license label.
+- Anonymous Docker Hub token exchange (no account credentials) followed by a
+  manifest HEAD returned **200** and the exact approved index digest. A full
+  `docker pull --platform linux/amd64` by release plus digest succeeded.
+- [Publisher repository](https://github.com/pgsty/silo) identifies an independent
+  fork, not an endorsed MinIO distribution; release documentation covers S3 APIs,
+  existing `MINIO_ROOT_*` variables and amd64/arm64 images.
+- [Security policy](https://github.com/pgsty/silo/blob/main/SECURITY.md) supports the
+  current release line and links a security-advisory ledger. This is an active
+  maintainer security process, not a vulnerability-free guarantee or long-term SLA.
+  Review advisories and test a new pinned digest deliberately when updating.
+- [Image build recipe](https://github.com/pgsty/silo/blob/0cd388c666f8211f552604ae73448a066e9c25ce/Dockerfile.goreleaser)
+  includes server, curl, license/notice and `mcli` client (with `mc` compatibility
+  link). The test server runs as a separate unmodified AGPL container; ClipForge
+  does not vendor or link fork source. Preserve its license/notice when distributing
+  images; this CI choice does not authorize a production fork rollout.
+- A custom upstream source build was not selected: it adds an owned build/security
+  supply chain without benefit over a documented, versioned publisher release for
+  ephemeral tests. No unverified mirror or `latest` reference was introduced.
+
+### Existing storage assumptions and deferred references
+
+CI has no `quay.io/minio/mc` dependency and no MinIO CLI bucket bootstrap. The
+application `S3ObjectStorage.ensureBucket()` uses HeadBucket/CreateBucket. Its
+client also uses PutObject/GetObject/HeadObject/ListObjectsV2/DeleteObject and
+SigV4 presigned PUT/GET. Existing media and durable worker tests use those APIs.
+The unchanged curl health probe `/minio/health/live` works with the selected image.
+
+Remaining Quay references were identified in `infrastructure/compose.production.yml`
+(server and `minio-init`, which invokes bundled `mc`), `infrastructure/docker-compose.yml`
+(development `latest`) and `scripts/backup-{create,restore-verify}.ps1` (bundled
+`mc` alias/mirror/bucket operations). They are intentionally unchanged: cold pulls
+for those separate operations may remain blocked and need a separately approved
+deployment/storage decision. Existing running/cached staging storage is not evidence
+that Quay can be pulled afresh. No existing data volume is attached to Silo.
+
+### Disposable acceptance and commands
+
+Project `clip-ci-repair-3h1b` uses the existing `compose.ci-linux.yml` override:
+runner-owned network namespace, no published host ports, tmpfs PostgreSQL and S3
+data, existing fixture credentials, independent Redis and Mailpit. No `.env`,
+staging config or external volume is used. The existing integration runner creates
+fresh allowlisted template/per-file databases, applies all 24 migrations and drops
+only its owned databases. The final new test file was copied into the runner after
+image construction so the executed source exactly matches the reviewed test.
+
+```powershell
+docker pull --platform linux/amd64 docker.io/pgsty/silo:RELEASE.2026-10-18T00-00-00Z@sha256:2636fc4155d9a7e41ff58cdb65ddd13ba9304e67184e13c25bc5cb34016269d7
+docker compose -p clip-ci-repair-3h1b -f infrastructure/compose.ci.yml -f infrastructure/compose.ci-linux.yml build runner
+docker compose -p clip-ci-repair-3h1b -f infrastructure/compose.ci.yml -f infrastructure/compose.ci-linux.yml up -d --no-build --wait --wait-timeout 120
+docker compose -p clip-ci-repair-3h1b -f infrastructure/compose.ci.yml -f infrastructure/compose.ci-linux.yml exec -T runner pnpm test:integration tests/integration/storage-compatibility.test.ts
+docker compose -p clip-ci-repair-3h1b -f infrastructure/compose.ci.yml -f infrastructure/compose.ci-linux.yml exec -T runner pnpm test:integration
+```
+
+New four-test storage matrix: **4/4 PASS** (597ms total Vitest run). A new unique
+private bucket exercises creation rather than merely finding another test's bucket.
+Tests cover readiness, bucket recheck, file/in-memory uploads, head metadata, list,
+download byte equality, delete, signed upload/download, anonymous 403 and tampered
+signature 403. Keys are removed after tests; the entire bucket disappears with
+disposable tmpfs teardown. Existing media/worker integration coverage is additional
+evidence, not replaced by these direct storage checks.
+
+Focused Git/CI safety tests: **10/10 PASS**, two files. ESLint of the two changed
+test files passed. The new CI guard asserts release+digest pinning, temporary data,
+health contract and absence of Silo in production Compose.
+
+Full integration / production build / teardown / commit results are recorded below
+after execution completes. **REMOTE GITHUB CI: PENDING** until an approved fix push
+and successful hosted run. **GHCR PUBLISHING: NOT STARTED**. **GOOGLE CLOUD
+DEPLOYMENT: DISABLED**. No new push is authorized by this repair task.
+
+Source change selection: `infrastructure/compose.ci.yml`,
+`tests/unit/ci-safety.test.ts`, new `tests/integration/storage-compatibility.test.ts`,
+`tests/integration/url-import.test.ts` and `docs/PHASE_3H_1A.md` (including preserved
+prior uncommitted hosted-run evidence).
+
+### URL fixture timing finding (not a storage API incompatibility)
+
+The first complete Linux run executed all 178 scenarios: **166 passed, 2 failed,
+10 optional-provider skips**, 139.88s. Both failures were in `url-import.test.ts`:
+active-transfer cancellation timed out; the following stale-recovery assertion
+counted two jobs rather than one. A fresh, isolated rerun reproduced both failures
+(one passed/two failed, 37.86s), so they were not hidden behind a passing retry.
+
+The fixture streamed encoder-dependent bytes at 256 bytes/50ms, while the test
+waited 650ms to assert heartbeat renewal and production cancellation polled every
+500ms. Its observed Linux MP4 was only 4,801 bytes: EOF could race cancellation
+polling. A supposed active-download test therefore entered a stage boundary rather
+than guaranteeing an active transfer. The failed cancellation left state that
+contaminated the subsequent recovery assertion in the same file.
+
+The minimal test-only fix holds the final chunk until explicitly released by the
+recovery scenario; cancellation must terminate the still-open connection normally.
+All heartbeat, revocation/fencing, scratch cleanup, reservation release and unique
+asset assertions remain intact. The targeted corrected file passed **3/3** (5.60s).
+No production worker behavior, timeouts or S3 authorization was weakened.
+
+Follow-up risk, deliberately not fixed in this CI-only phase: the existing worker
+returns immediately for `StaleClaimError`, including a potential cancellation race
+at a stage boundary. The initial failures are consistent with that path leaving
+cancellation pending, but the exact production race needs a separate focused
+reproduction/fix. The fixture synchronization proves the intended active-transfer
+contract; it does **not** establish that every cancellation-at-EOF interleaving is
+correct. Do not use this dependency acceptance as blanket application-readiness
+evidence or describe this potential runtime defect as repaired.
+
+### Final local integration and cleanup evidence
+
+Complete unfiltered `pnpm test:integration` rerun: **168 PASS, 0 FAIL, 10 intentional
+opt-in provider skips**; **29 files passed, four files skipped**, total 33 files /
+178 tests, **99.44s**. The skipped cases are real Whisper, semantic/final-selection
+provider and external vision/reframe cases (including one skipped case within the
+otherwise passing reframe suite), not storage or deterministic test exclusions.
+This includes existing media ingestion, FFmpeg rendering, durable worker artifacts,
+URL import, billing, auth/MFA, queues, database safety and the four new S3 tests.
+
+Before teardown, querying the disposable Postgres catalog found **zero remaining
+`clip_integration*` databases**, confirming runner-owned database cleanup. Verified
+exact five-container project ownership, then executed only:
+
+```powershell
+docker compose -p clip-ci-repair-3h1b -f infrastructure/compose.ci.yml -f infrastructure/compose.ci-linux.yml down --volumes --remove-orphans
+```
+
+All test containers and their isolated network were removed, including ephemeral
+database/object-store contents. These are disposable test fixtures, not recoverable
+customer data; local ignored test logs are retained. Independently compared staging
+container IDs/image tags and all eight staging volume names with the pre-test
+snapshot: **identical**. No staging container was restarted or volume replaced.
+No canonical database command, Stripe API request or real inference was performed.
+
+Final ESLint on all three changed test files and `git diff --check`: **PASS**.
+
+### Production build and final repair status
+
+All four unchanged production Dockerfiles built successfully, sequentially after
+integration tests completed. Command pattern:
+
+```powershell
+docker build --progress=plain --build-arg NEXT_PUBLIC_API_URL=/api --build-arg NEXT_PUBLIC_AUTH_MODE=session -f infrastructure/Dockerfile.api -t clip-api:ci-repair-3h1b .
+# Repeat for web, worker and migrate with the matching Dockerfile and image name.
+```
+
+Local validation image indexes (not GHCR publication or deployment):
+
+| Image tag | Local image/index ID |
+|---|---|
+| `clip-api:ci-repair-3h1b` | `sha256:4e6a0626eb80f010f6f160919181c40460ebb5e637d52632bd9c5d84e31077c0` |
+| `clip-web:ci-repair-3h1b` | `sha256:29063bd46d0a3f878403c99bde07df388328d8ceeee87977b9fb4c6eb8566974` |
+| `clip-worker:ci-repair-3h1b` | `sha256:4ff4488e1d3a2203bf279f67b8a3e3d86cf9cfc8fdfdd11568216beacf489847` |
+| `clip-migrate:ci-repair-3h1b` | `sha256:acb07612e2eeb030a71164246447b194ef657190b7247122b5b1193564e6b366` |
+
+API/worker builds execute the existing full workspace production build and package
+the runtime; Web standalone and migration packaging also completed. No new image
+was started as an application, pushed, or substituted for a staging tag. Production
+Dockerfiles and persistent-storage configuration are unchanged. Build/test logs
+are retained under ignored `.deploy-test-3h1b/`.
+
+Final plain CI Compose configuration validation: **PASS**. Final staged selection
+contains exactly the five source paths listed above. Gitleaks **8.30.1** scans the
+exact staged file bodies with existing narrow fixture rules, full redaction and
+inline suppression disabled: **PASS, zero findings**. Staged whitespace review:
+**PASS**. No credential or private artifact is selected. The local fix commit SHA
+is returned in the handoff report; no self-referential commit hash is embedded here.
+
+- **LOCAL CI DEPENDENCY REPAIR: PASS** — anonymous registry access, actual pinned
+  download, live S3 authorization/API matrix, full disposable Linux integration
+  and all four production Docker builds passed.
+- **REMOTE GITHUB CI: PENDING** — the prior run remains failed; this repair has not
+  been pushed, so there is no successful new hosted run to claim.
+- **GHCR PUBLISHING: NOT STARTED** — separate approval still required.
+- **GOOGLE CLOUD DEPLOYMENT: DISABLED** — no infrastructure or credential changes.
+
+Remaining limitations: CI runs on a fresh Ubuntu host whereas the local rehearsal
+uses the existing pinned Debian Node runner image; actual hosted confirmation is
+still required. Persistent deployments/backup tools retain their original Quay
+references and may fail on a cold pull. The cancellation boundary risk above remains
+outside this repair. None of these is silently classified as fixed or as evidence
+of public deployment/overall production readiness. Only a reviewed local fix commit
+is authorized now; obtain explicit user approval before the next push.
+
+## Approved initial push and hosted CI — 2026-10-22
+
+This section supersedes earlier push-pending and remote-CI-not-run statements.
+
+- User explicitly approved only source commit `0cb470a` and receipt `f6778ce`.
+- Before push: browser verified PRIVATE repository `ragrats1403/clipforge`; remote
+  exactly `https://github.com/ragrats1403/clipforge.git`; branch `main`; clean tree;
+  HEAD `f6778cebde7ae133e6fecc2e5c8bf3ca290b9033`.
+- Executed normal `git push -u origin main`: PASS, new remote branch created.
+  No force, amend, rebase, extra commit or manual workflow dispatch.
+- `git ls-remote origin refs/heads/main` independently matched that full SHA.
+- Authenticated GitHub browser verified both commits in the two-commit history:
+  https://github.com/ragrats1403/clipforge/commits/main/
+- Private visibility was also reconfirmed after push. All four workflows detected;
+  only the automatic push-triggered CI ran. No publishing/deployment gates changed.
+
+### Actual hosted results
+
+Run: https://github.com/ragrats1403/clipforge/actions/runs/39728620639
+
+Job: https://github.com/ragrats1403/clipforge/actions/runs/39728620639/job/119658246512
+
+Revision: `f6778cebde7ae133e6fecc2e5c8bf3ca290b9033`; event: push; attempt: 1.
+Result: **FAILURE**. Total duration **2m 29s**; validate job **2m 24s**.
+
+| Hosted stage | Actual result |
+|---|---|
+| Checkout, pnpm/Node setup, media prerequisites | PASS |
+| Frozen-lockfile dependency installation | PASS |
+| Prisma generation and validation | PASS |
+| TypeScript | PASS |
+| ESLint | PASS |
+| Unit tests | PASS — 233 tests, 34 files, 0 failed; Vitest duration 10.21s |
+| Disposable dependency startup | FAIL — MinIO registry pull unauthorized, exit 1 |
+| Full integration suite | NOT RUN — blocked by dependency startup |
+| Production builds | NOT RUN — blocked by dependency startup |
+| Provider exclusion summary / Compose teardown | Executed |
+| GHCR publishing / cloud deployment / AI benchmark | NOT TRIGGERED |
+
+### Failure diagnosis (read-only)
+
+Failing command: `docker compose -f infrastructure/compose.ci.yml up -d --wait --wait-timeout 120`.
+Logs show `minio Error unauthorized: access to the requested resource is not authorized`.
+The configured MinIO image is:
+`quay.io/minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e`.
+
+A local read-only `docker buildx imagetools inspect` of the same exact reference
+independently returned HTTP **401 Unauthorized** for the Quay manifest HEAD request.
+Therefore the immediate blocker is registry accessibility of the pinned MinIO
+manifest on a fresh runner, not a failing application test. Cached local images
+do not establish that the fresh hosted runner can pull it. Whether Quay requires
+credentials or this particular manifest is no longer publicly accessible is not
+established; no registry settings, credentials or image references were changed.
+Next corrective work must validate an approved accessible image/digest and its
+compatibility, then obtain approval for an additional source commit/push and rerun.
+
+GitHub also reported a nonfatal warning: pinned checkout/setup-node/pnpm actions
+target deprecated Node 20 action runtimes and are being forced to Node 24. This
+was not the failing step. No action upgrades were made.
+
+Connected GitHub app API returned 404 for this private run, while the authenticated
+browser successfully exposed its actual results; this does not mean the run is
+missing. Evidence was obtained through the browser, not inferred from local tests.
+Screenshot retained locally in ignored `.deploy-test-git-audit/ci-first-run.png`.
+
+Only this documentation file was changed after the approved push. It is deliberately
+left uncommitted/unpushed so `main` still points to exactly the approved SHA. No
+application/workflow fix, rerun, Stripe operation, canonical database change,
+cloud provisioning or registry publishing occurred. **Remote CI acceptance remains
+PARTIAL / blocked on the MinIO dependency pull.**
+
 ## Initial commit receipt — 2026-10-22
 
 - Initial source commit: `0cb470a30da92c087b0a350c3b4dad6770104ff9`.

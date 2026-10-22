@@ -4,6 +4,14 @@ import { assertDisposableDatabaseUrl } from '../../scripts/assert-disposable-dat
 
 const read = (path: string) => readFileSync(path, 'utf8');
 describe('CI deployment and database safety boundaries', () => {
+  it('pins publicly resolvable CI-only storage without replacing persistent staging storage', () => {
+    const compose = read('infrastructure/compose.ci.yml');
+    expect(compose).toContain('docker.io/pgsty/silo:RELEASE.2026-10-18T00-00-00Z@sha256:2636fc4155d9a7e41ff58cdb65ddd13ba9304e67184e13c25bc5cb34016269d7');
+    expect(compose).not.toContain('quay.io/');
+    expect(compose).toContain('tmpfs: [/data]');
+    expect(compose).toContain('http://localhost:9000/minio/health/live');
+    expect(read('infrastructure/compose.production.yml')).not.toContain('pgsty/silo');
+  });
   it('quotes exclusion globs so POSIX shells cannot expand them into test filters', () => {
     const { scripts } = JSON.parse(read('package.json'));
     expect(scripts.test).toContain('--exclude "tests/integration/**"');

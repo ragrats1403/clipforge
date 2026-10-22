@@ -22,6 +22,9 @@ const root = await mkdtemp(join(tmpdir(), "clip-url-integration-")),
   fixture = join(root, "fixture.mp4");
 let port = 0;
 const slowBytes = new Map<string, number>();
+// Hold EOF until the scenario releases it: encoder-dependent fixture sizes must
+// not let a download finish between heartbeat verification and cancellation.
+const releasedSlowPaths = new Set<string>();
 const server = createServer(async (req, res) => {
   if (req.url === "/video") {
     const body = await readFile(fixture);
@@ -42,6 +45,7 @@ const server = createServer(async (req, res) => {
     let sent = 0;
     const timer = setInterval(() => {
       if (res.destroyed) return clearInterval(timer);
+      if (body.length - sent <= 256 && !releasedSlowPaths.has(requestUrl)) return;
       const size = Math.min(256, body.length - sent);
       if (size <= 0) { clearInterval(timer); res.end(); return; }
       const chunk = body.subarray(sent, sent + size);
@@ -339,6 +343,7 @@ describe("Phase 3C durable URL import", () => {
     expect((await db.jobAttempt.findUniqueOrThrow({ where: { id: staleClaim!.attemptId } })).heartbeatAt).toEqual(heartbeat);
     expect(await publisher.recoverStaleRunning(new Date(Date.now() + 5000))).toBe(1);
     await publisher.publishBatch();
+    releasedSlowPaths.add(path);
     await staleRun;
     await waitFor(async () =>
       (await db.mediaImport.findUniqueOrThrow({ where: { id: created.importId } })).status === "READY",
