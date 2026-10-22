@@ -1,0 +1,59 @@
+name: Verify existing Web image (read-only)
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Exact existing Web image (allowlisted)
+        required: true
+        type: string
+        default: ghcr.io/ragrats1403/clipforge/clip-web
+      digest:
+        description: Exact existing OCI index digest (allowlisted)
+        required: true
+        type: string
+        default: sha256:8686c6f230a0b100b7a52b2176b269f423c568fbde2f7d2920121229889b410b
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: verify-ghcr-existing-web
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'ragrats1403/clipforge' && github.ref == 'refs/heads/main' && github.actor_id == '91531302'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check exact approved target before checkout or login
+        env:
+          TARGET_IMAGE: ${{ inputs.image }}
+          TARGET_DIGEST: ${{ inputs.digest }}
+        run: |
+          test "$TARGET_IMAGE" = 'ghcr.io/ragrats1403/clipforge/clip-web'
+          test "$TARGET_DIGEST" = 'sha256:8686c6f230a0b100b7a52b2176b269f423c568fbde2f7d2920121229889b410b'
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.10.0
+      - uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Collect independent metadata and immutable registry evidence
+        id: inspect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_IMAGE: ${{ inputs.image }}
+          TARGET_DIGEST: ${{ inputs.digest }}
+        run: node scripts/verify-ghcr-readonly.mjs
+      - name: Preserve sanitized evidence even when inconclusive
+        if: ${{ always() && steps.inspect.outcome != 'skipped' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ghcr-web-readonly-${{ github.run_id }}
+          path: ghcr-readonly-report.json
+          if-no-files-found: error
+          retention-days: 7

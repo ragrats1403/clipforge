@@ -1,5 +1,193 @@
 # Phase 3H.1C — Private GHCR publication preflight
 
+## Read-only GHCR workflow — local implementation, 2026-10-23
+
+Implemented `.github/workflows/verify-ghcr-readonly.yml` and
+`scripts/verify-ghcr-readonly.mjs`. **Not pushed or executed on GitHub.** This
+section is implementation/mock-test evidence, not a registry acceptance result.
+Earlier local CI evidence is preserved in this commit.
+
+### Trust boundary and permissions
+
+- Manual `workflow_dispatch` only; exact repository `ragrats1403/clipforge`, main
+  branch, actor numeric ID `91531302`. The helper also validates actor login,
+  dispatch/ref/repository and the exact allowlisted image/digest before requests.
+- Required image/digest inputs default to the existing Web image/index below.
+  Nonmatching inputs fail before checkout/login. Inputs enter shell via env, not
+  interpolated executable commands. Checkout is the trusted manual-main revision,
+  with `persist-credentials: false`; it does not accept arbitrary source refs.
+- Only `contents: read` and `packages: read`, temporary `GITHUB_TOKEN`; no PAT,
+  packages-write, OIDC, cloud credentials, build, push, retag, deletion, image run,
+  dispatch API or invocation of the publishing workflow. Docker login is pinned
+  and scoped to GHCR; credentials stay in the ephemeral runner, not reports.
+- Standard Ubuntu 24.04 runner, Node 24.10.0, no dependency installation/AI models,
+  20-minute timeout, serialized diagnostic concurrency. All actions SHA-pinned.
+- JSON evidence artifact retained seven days, uploaded even when collection
+  reports FAIL/INCONCLUSIVE. No artifact is claimed if an earlier guard/login
+  prevents the diagnostic step. Overall non-PASS exits nonzero.
+
+### Exact target and requests
+
+Image: `ghcr.io/ragrats1403/clipforge/clip-web`.
+Original image source SHA: `a286668836dbcdb0f7b658e76fcf2a4799749894`.
+Expected immutable OCI index:
+
+```text
+sha256:8686c6f230a0b100b7a52b2176b269f423c568fbde2f7d2920121229889b410b
+```
+
+The diagnostic code revision is recorded separately from this original image SHA.
+Read-only requests (no mutating HTTP verbs):
+
+```text
+GET https://api.github.com/repos/ragrats1403/clipforge
+GET https://api.github.com/users/ragrats1403/packages/container/clipforge%2Fclip-web
+GET https://api.github.com/users/ragrats1403/packages/container/clipforge%2Fclip-web/versions/1430569089
+GET https://ghcr.io/token  (service=ghcr.io; repository pull scope only)
+GET https://ghcr.io/v2/ragrats1403/clipforge/clip-web/manifests/<allowlisted digest>
+GET https://ghcr.io/v2/ragrats1403/clipforge/clip-web/manifests/<original SHA tag>
+GET selected platform and Buildx attestation manifests by verified descriptor digest
+docker pull --platform linux/amd64 <exact image>@<allowlisted index digest>
+docker image inspect <exact image>@<allowlisted index digest>
+```
+
+The SHA-tag lookup checks that tag binding agrees; the actual pull is **digest
+only**, never mutable latest. Docker may fetch its requisite config/layer blobs
+during pull; no container runs. OCI index/platform manifests are rehashed and
+descriptor sizes checked. Nonempty compressed layers, RepoDigest/config identity,
+Linux AMD64 and original source revision/source label remain verified.
+
+### Independent evidence and failure behavior
+
+Sanitized metadata records HTTP codes and distinct unauthorized (401), forbidden
+(403), not-found (404), malformed/unavailable responses. Repository property
+absent/null/malformed are distinct; full_name/private presence and values are
+captured when available. Only constrained identity strings, booleans, numeric IDs,
+digests and expected-tag matches are reported, never raw API responses, headers,
+credentials, arbitrary provider fields or exception text. Requests have fixed
+origins, redirect refusal, bounded timeouts and metadata-size limits; no automatic
+propagation retries or sleeps.
+
+Six required rows each classify PASS/FAIL/INCONCLUSIVE: package identity, private
+visibility, repository association, authenticated digest pull, Linux AMD64,
+compressed-size measurement. Missing association stays INCONCLUSIVE even if
+registry verification succeeds; it is never proved by an OCI label. Explicit
+wrong identity/public visibility fails. Canonical repository identity/privacy
+must be confirmed before registry work. Package metadata unavailability does not
+prevent collecting independent pull evidence against the fixed approved target.
+Version metadata is supporting evidence; an unavailable version endpoint does not
+replace any mandatory row or invalidate independently verified tag/digest binding.
+
+`verify-ghcr-image.mjs` now shares its existing registry-only implementation with
+the diagnostic. Publishing still unconditionally requires strict pre/post-pull
+GitHub privacy/association checks; no dependency flag can disable them. The
+registry-only result deliberately omits any private-visibility assertion. No
+publishing workflow behavior or permissions changed.
+
+The report includes per-layer digest/compressed bytes (unique selected-platform
+layers), compressedLayerBytes excluding other platforms/attestations,
+registryReferencedBytes separately including manifest/config/attestation
+references, and localUnpackedBytes from Docker inspection. Descriptor size evidence
+already collected is retained if the later pull fails. Registry-reference size is
+not billed physical storage or actual transfer bytes. No local unpacked size is
+substituted for compressed bytes.
+
+Existing separately observed GitHub UI package settings/Actions access remain
+supporting evidence only; the runner does not scrape settings, modify access or
+claim that source labels alone prove package authorization. Real REST fields,
+runtime read-token access, actual digest pull and sizes remain **NOT VERIFIED**.
+The historical association failure remains inconclusive until an approved remote
+diagnostic collects its current response; current evidence cannot reconstruct an
+expired token's historical response.
+
+### Validation and next action
+
+Focused tests cover optional/null/partial metadata, wrong/public identities,
+401/403/404/500, invalid context, redacted failures, missing sizes, independent
+outcomes, immutable-target restrictions, action pins/read permissions, and no
+publishing path. Existing strict publication tests remain. New shared-code tests
+prove registry-only results omit privacy and publishing cannot opt out of checks.
+Final focused command:
+`pnpm exec vitest run tests/unit/ghcr-readonly.test.ts tests/unit/ghcr-verification.test.ts tests/unit/ci-safety.test.ts`
+passed **103/103**, three files, zero failures/skips, **2.75s**: 31 new read-only
+tests, 65 shared/publishing-verifier tests and 7 CI-safety tests. All provider/
+Docker responses are mocked. Focused ESLint (`--max-warnings=0`) and Node syntax
+checks passed for both helpers; actionlint 1.7.12 parsed/validated all five YAML
+workflows successfully. ShellCheck is unavailable (`-shellcheck=`); only the
+pre-existing constant-false cloud scaffolds are ignored. The initial unnecessary
+regex escape lint failure was fixed before the final passing validation.
+Exact staged-body Gitleaks 8.30.1 passed with zero findings for all six selected
+files. `git diff --cached --check` passed. No credential or runtime artifact is
+staged. The local commit SHA is supplied in the handoff; no push is authorized.
+No full application suite or image build is warranted by this tooling-only scope.
+
+Changed files:
+
+1. `.github/workflows/verify-ghcr-readonly.yml` (new)
+2. `scripts/verify-ghcr-readonly.mjs` (new)
+3. `scripts/verify-ghcr-image.mjs` (shared registry evidence, strict publisher retained)
+4. `tests/unit/ghcr-readonly.test.ts` (new)
+5. `tests/unit/ghcr-verification.test.ts` (shared-code regressions)
+6. `docs/PHASE_3H_1C.md` (this design plus preserved local CI evidence)
+
+Next action: review this local commit, separately approve its push (standard CI
+only), then explicitly approve **one read-only manual run** on the reviewed main
+revision with the exact default image/digest. Do not dispatch, rerun or authorize
+publishing as part of that step. No registry, cloud, billing, MFA, canonical data
+or staging state was changed during this implementation.
+
+## Approved diagnostic commit push — remote CI PASS, 2026-10-23
+
+User-approved commit `7bef933e57bcde3dca6928a93c4fa7fe95ca403b` was pushed with
+normal `git push origin main` (`a286668..7bef933`). Before push, the authenticated
+repository page showed **Private**, origin was
+`https://github.com/ragrats1403/clipforge.git`, local branch was `main`, HEAD was
+the exact approved SHA, and the working tree was clean. Commit paths were exactly
+the three reviewed files: `scripts/verify-ghcr-image.mjs`,
+`tests/unit/ghcr-verification.test.ts`, and this document.
+`git ls-remote origin refs/heads/main` matched the approved full SHA after push.
+No amend, rebase, force push, extra commit or additional push was performed.
+
+Automatic push-triggered [standard CI #4](https://github.com/ragrats1403/clipforge/actions/runs/39871888348)
+completed **Success**, total **5m 41s**; the
+[validate job](https://github.com/ragrats1403/clipforge/actions/runs/39871888348/job/120148029228)
+took **5m 36s** on the GitHub-hosted Linux runner.
+
+| Hosted check | Actual result |
+|---|---|
+| Prisma generation / validation | PASS, 4s / 2s |
+| TypeScript | PASS, 29s |
+| ESLint | PASS, 6s |
+| Unit suite | 296 passed, 0 failed, 0 skipped; 35 files; Vitest 12.58s, step 14s |
+| GHCR verifier regression | 62 passed in `tests/unit/ghcr-verification.test.ts`, 88ms; included in the unit total |
+| Full isolated integration suite | 168 passed, 0 failed, 10 intentional provider skips; 29 passed / 4 skipped files; Vitest 156.75s, step 2m 41s |
+| Production applications/shared packages | PASS, 46s |
+| Disposable dependency teardown | PASS, 1s |
+
+The ten reported provider opt-ins remain intentionally disabled (real Whisper,
+Ollama/Qwen, vision-model and paid-provider cases); deterministic integration
+tests were not filtered. System-prerequisite installation took 22s in this run.
+There were no failed tests. One nonfatal warning reports pinned Node-20-targeting
+actions being forced to Node 24; it did not fail CI.
+
+**Diagnostic update: PASS — hosted standard CI. GHCR publication: PARTIAL,
+unchanged. Actual association/digest-pull verification: unresolved.** The 62
+verifier tests are mocked regression evidence, not proof of a real package API
+response, authenticated pull, compressed size or resolved historical root cause.
+
+Next proposed step remains the read-only manual job described below, requiring
+separate implementation/push/execution approval: temporary `GITHUB_TOKEN` with
+`contents: read` and `packages: read`; allowlist the existing Web package and
+original source SHA/index digest; emit sanitized HTTP/association field evidence;
+verify manifests, authenticated digest pull and distinct size metrics without
+building, pushing, deleting or running an image. No new publishing authorization
+is requested or implied by this CI result.
+
+No publishing/deployment/benchmark workflow was triggered or rerun. No GHCR
+package, access permission, visibility, PAT, cloud, billing, MFA, canonical data
+or staging volume was changed. Only this local evidence document was modified
+after the approved push; it remains uncommitted and unpushed for review.
+
 ## Association-verifier diagnosis — 2026-10-23 (no remote mutation)
 
 ### Evidence and limits

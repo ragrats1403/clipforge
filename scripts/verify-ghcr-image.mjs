@@ -12,7 +12,7 @@ const digestPattern = /^sha256:[a-f0-9]{64}$/;
 const indexTypes = new Set(['application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json']);
 const imageTypes = new Set(['application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json']);
 const compressedTypes = new Set(['application/vnd.oci.image.layer.v1.tar+gzip', 'application/vnd.oci.image.layer.v1.tar+zstd', 'application/vnd.docker.image.rootfs.diff.tar.gzip']);
-class VerificationError extends Error {}
+export class VerificationError extends Error {}
 function requireCheck(ok, message) { if (!ok) throw new VerificationError(message); }
 const hash = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 
@@ -22,7 +22,7 @@ async function docker(args) {
 }
 
 // No token in argv, logs, build args, release artifacts or external redirects.
-export async function verifyPublishedImage(input, { request = fetch, runDocker = docker } = {}) {
+async function verifyImage(input, { request = fetch, runDocker = docker, onRegistryEvidence = () => {} } = {}, enforcePrivacy = true) {
   const { repository, sha, component, image, digest, token, actor } = input;
   requireCheck(repository === 'ragrats1403/clipforge', 'Unexpected repository');
   requireCheck(/^[a-f0-9]{40}$/.test(sha ?? ''), 'Invalid source SHA');
@@ -58,7 +58,7 @@ export async function verifyPublishedImage(input, { request = fetch, runDocker =
     requireCheck(typeof pkg.repository.private === 'boolean', 'Package repository privacy unavailable (inconclusive)');
     requireCheck(pkg.repository.private === true, 'Associated repository must remain private');
   }
-  await checkPrivacy();
+  if (enforcePrivacy) await checkPrivacy();
   const tokenUrl = new URL('https://ghcr.io/token');
   tokenUrl.searchParams.set('service', 'ghcr.io'); tokenUrl.searchParams.set('scope', `repository:${registryPath}:pull`);
   const { value: registryAuth } = await read(tokenUrl.toString(), { Authorization: `Basic ${Buffer.from(`${actor}:${token}`).toString('base64')}` });
@@ -105,6 +105,8 @@ export async function verifyPublishedImage(input, { request = fetch, runDocker =
   const compressedLayerBytes = [...layerSizes.values()].reduce((sum, size) => sum + size, 0);
   const registryReferencedBytes = [...blobs.values()].reduce((sum, size) => sum + size, 0);
   requireCheck(Number.isSafeInteger(registryReferencedBytes), 'Invalid aggregate registry size');
+  const compressedLayers = [...layerSizes].map(([digest, bytes]) => ({ digest, bytes }));
+  onRegistryEvidence({ digest, platformDigest, compressedLayers, compressedLayerBytes, registryReferencedBytes });
 
   const reference = `${image}@${digest}`;
   try { await runDocker(['pull', '--platform', 'linux/amd64', reference]); }
@@ -120,9 +122,13 @@ export async function verifyPublishedImage(input, { request = fetch, runDocker =
   requireCheck(actual.Os === 'linux' && actual.Architecture === 'amd64', 'Pulled platform mismatch');
   requireCheck(actual.Config?.Labels?.['org.opencontainers.image.revision'] === sha && actual.Config?.Labels?.['org.opencontainers.image.source'] === `https://github.com/${repository}`, 'Pulled source identity mismatch');
   requireCheck(Number.isSafeInteger(actual.Size) && actual.Size > 0, 'Unpacked image size unavailable');
-  await checkPrivacy(); // Fail if privacy/association changes during verification.
-  return { schemaVersion: 1, image, commit: sha, digest, platformDigest, platform: 'linux/amd64', visibility: 'private', repository, authenticatedDigestPull: true, compressedLayerBytes, registryReferencedBytes, localUnpackedBytes: actual.Size, sizeAccounting: 'Unique runnable compressed layers; registry referenced bytes additionally include config/manifests/attestations. Not billed account storage or deduplication across packages.' };
+  if (enforcePrivacy) await checkPrivacy(); // Publishing still requires strict pre/post checks.
+  return { schemaVersion: 1, image, commit: sha, digest, platformDigest, platform: 'linux/amd64', ...(enforcePrivacy ? { visibility: 'private' } : {}), repository, authenticatedDigestPull: true, compressedLayers, compressedLayerBytes, registryReferencedBytes, localUnpackedBytes: actual.Size, sizeAccounting: 'Unique runnable compressed layers; registry referenced bytes additionally include config/manifests/attestations. Not billed account storage or deduplication across packages.' };
 }
+
+// Registry evidence alone never asserts package privacy or GitHub association.
+export const verifyRegistryImage = (input, dependencies) => verifyImage(input, dependencies, false);
+export const verifyPublishedImage = (input, dependencies) => verifyImage(input, dependencies, true);
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {

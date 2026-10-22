@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { verifyPublishedImage } from '../../scripts/verify-ghcr-image.mjs';
+import { verifyPublishedImage, verifyRegistryImage } from '../../scripts/verify-ghcr-image.mjs';
 
 const digestOf = (body: string) => `sha256:${createHash('sha256').update(body).digest('hex')}`;
 const indexType = 'application/vnd.oci.image.index.v1+json';
@@ -45,6 +45,25 @@ function fixture(component = 'web', direct = false) {
 }
 
 describe('GHCR verification — mocked provider, never a real registry test', () => {
+  it('registry-only evidence reuses digest/pull checks without asserting package privacy', async () => {
+    const f = fixture(), observed = vi.fn(); f.setPackage({ repository: null });
+    const result = await verifyRegistryImage(f.input, { ...f, onRegistryEvidence: observed });
+    expect(result.authenticatedDigestPull).toBe(true); expect(result).not.toHaveProperty('visibility');
+    expect(result.compressedLayers).toEqual([{ digest: f.manifest.layers[0].digest, bytes: 100 }]);
+    expect(observed).toHaveBeenCalledWith(expect.objectContaining({ compressedLayerBytes: 100 }));
+    expect(f.request.mock.calls.some(([url]) => url.startsWith('https://api.github.com/'))).toBe(false);
+  });
+  it('registry-only evidence cannot accept digest mismatch', async () => {
+    const f = fixture(), observed = vi.fn();
+    f.responses.set([...f.responses.keys()][3], { body: `${f.rootRaw} ` });
+    await expect(verifyRegistryImage(f.input, { ...f, onRegistryEvidence: observed })).rejects.toThrow('digest mismatch');
+    expect(observed).not.toHaveBeenCalled(); expect(f.runDocker).not.toHaveBeenCalled();
+  });
+  it('publishing cannot opt out of strict association checks through dependencies', async () => {
+    const f = fixture(); f.setPackage({ repository: null });
+    await expect(verifyPublishedImage(f.input, { ...f, enforcePrivacy: false })).rejects.toThrow('inconclusive');
+    expect(f.runDocker).not.toHaveBeenCalled();
+  });
   it.each(['web', 'api', 'worker', 'migrate'])('authenticates and verifies the immutable %s image', async component => {
     const f = fixture(component); const result = await verifyPublishedImage(f.input, f);
     expect(f.runDocker.mock.calls[0][0]).toEqual(['pull', '--platform', 'linux/amd64', `${f.input.image}@${f.input.digest}`]);
