@@ -59,10 +59,11 @@ describe('GHCR verification — mocked provider, never a real registry test', ()
     await expect(verifyRegistryImage(f.input, { ...f, onRegistryEvidence: observed })).rejects.toThrow('digest mismatch');
     expect(observed).not.toHaveBeenCalled(); expect(f.runDocker).not.toHaveBeenCalled();
   });
-  it('publishing cannot opt out of strict association checks through dependencies', async () => {
+  it('publishing cannot promote inconclusive association through dependency flags', async () => {
     const f = fixture(); f.setPackage({ repository: null });
-    await expect(verifyPublishedImage(f.input, { ...f, enforcePrivacy: false })).rejects.toThrow('inconclusive');
-    expect(f.runDocker).not.toHaveBeenCalled();
+    const result = await verifyPublishedImage(f.input, { ...f, enforcePrivacy: false });
+    expect(result.release.acceptanceStatus).toBe('ASSOCIATION_REVIEW_PENDING');
+    expect(result.restAssociation.status).toBe('API_ASSOCIATION_INCONCLUSIVE');
   });
   it.each(['web', 'api', 'worker', 'migrate'])('authenticates and verifies the immutable %s image', async component => {
     const f = fixture(component); const result = await verifyPublishedImage(f.input, f);
@@ -93,7 +94,7 @@ describe('GHCR verification — mocked provider, never a real registry test', ()
   it.each([
     { visibility: 'public' }, { visibility: 'internal' }, { name: 'other' },
     { owner: { login: 'outsider' } }, { package_type: 'npm' },
-    { repository: null }, { repository: { full_name: 'outsider/clipforge', private: true } },
+    { repository: { full_name: 'outsider/clipforge', private: true } },
     { repository: { full_name: 'ragrats1403/clipforge', private: false } }
   ])('rejects wrong/public package metadata: %j', async override => {
     const f = fixture(); f.setPackage(override);
@@ -107,20 +108,23 @@ describe('GHCR verification — mocked provider, never a real registry test', ()
     { repository: undefined }, { repository: null }, { repository: {} },
     { repository: { private: true } },
     { repository: { full_name: 'ragrats1403/clipforge' } }
-  ])('classifies missing association evidence as inconclusive without pulling: %j', async override => {
+  ])('keeps missing association pending while enforcing automated pull checks: %j', async override => {
     const f = fixture(); f.setPackage(override);
-    await expect(verifyPublishedImage(f.input, f)).rejects.toThrow('inconclusive');
-    expect(f.runDocker).not.toHaveBeenCalled();
+    const result = await verifyPublishedImage(f.input, f);
+    expect(result.restAssociation.status).toBe('API_ASSOCIATION_INCONCLUSIVE');
+    expect(result.release.acceptanceStatus).toBe('ASSOCIATION_REVIEW_PENDING');
+    expect(result.authenticatedDigestPull).toBe(true);
   });
   it('distinguishes an explicitly wrong repository from missing evidence', async () => {
     const f = fixture(); f.setPackage({ repository: { full_name: 'outsider/clipforge', private: true } });
     await expect(verifyPublishedImage(f.input, f)).rejects.toThrow('identity mismatch');
     expect(f.runDocker).not.toHaveBeenCalled();
   });
-  it('does not assume propagation or retry missing association metadata into a pass', async () => {
+  it('does not retry missing association metadata or silently approve a release', async () => {
     const f = fixture(); f.setPackage({ repository: null });
-    await expect(verifyPublishedImage(f.input, f)).rejects.toThrow('inconclusive');
-    expect(f.request).toHaveBeenCalledTimes(2); expect(f.runDocker).not.toHaveBeenCalled();
+    const result = await verifyPublishedImage(f.input, f);
+    expect(result.release.acceptanceStatus).toBe('ASSOCIATION_REVIEW_PENDING');
+    expect(f.request.mock.calls.filter(([url]) => url.startsWith('https://api.github.com/'))).toHaveLength(4); // Normal pre/post checks, no retries.
     f.setPackage({ repository: f.pkg.repository });
     await expect(verifyPublishedImage(f.input, f)).resolves.toMatchObject({ authenticatedDigestPull: true });
   });
@@ -206,6 +210,8 @@ describe('GHCR verification — mocked provider, never a real registry test', ()
     expect(workflow.indexOf('run: node scripts/verify-ghcr-image.mjs')).toBeLessThan(workflow.indexOf('uses: actions/upload-artifact@'));
     expect(workflow).not.toMatch(/continue-on-error|id-token:|PAT|^ {2}(push|pull_request|workflow_run):/m);
     expect(workflow).toContain('packages: write'); expect(workflow).toContain('max-parallel: 1');
+    expect(workflow).toContain('fail-fast: false');
+    expect(workflow.indexOf('uses: actions/upload-artifact@')).toBeLessThan(workflow.indexOf('name: Require final per-image release acceptance'));
     expect(workflow).toContain("supported=['web','api','worker','migrate']");
   });
 });

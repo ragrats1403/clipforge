@@ -1,5 +1,321 @@
 # Phase 3H.1C — Private GHCR publication preflight
 
+## Final two-lane verification policy — local implementation, 2026-10-23
+
+This section supersedes the earlier requirement that missing optional REST
+association data must prevent every other automated publishing check. The user
+explicitly authorized separating automated image checks from manual association
+review. **No publishing or diagnostic workflow was run in this change.**
+
+### Root cause and security decision
+
+The original verifier coupled mandatory image security to an optional metadata
+object and treated its absence as an incorrect association. The authorized real
+read-only run below demonstrated HTTP 200/private identity with `repository`
+**absent**, alongside successful exact-digest authenticated pull, source SHA,
+Linux AMD64 and size checks. Authenticated package settings separately display
+the correct source link, inherited access and Actions access. Missing metadata is
+not evidence of a wrong link, but neither does registry authorization or an OCI
+source label prove that link. No unsupported API fallback, PAT, retries or new
+diagnostic workflow is warranted.
+
+The revised policy has two independent lanes:
+
+1. **Mandatory automated image security:** exact approved repository/package/
+   owner, explicit API private visibility, source SHA, tag-to-index binding,
+   cryptographically validated manifests/digests, actual authenticated digest
+   pull, Linux AMD64, source labels and complete compressed/local measurements.
+   Canonical repository and package identity/privacy remain strict pre/post-pull
+   checks. Explicit wrong/malformed association is still blocking.
+2. **Association evidence:** complete correct REST full_name/private can verify
+   association automatically. Absent/null/partial optional evidence remains
+   `API_ASSOCIATION_INCONCLUSIVE`, never relabelled PASS. Release acceptance then
+   requires a separately recorded trusted manual package-settings review. A
+   visible mismatch/rejected review blocks; no review means pending.
+
+`scripts/ghcr-release-policy.mjs` is the shared, dependency-free policy module and
+local manifest assembler. It introduces no application/authentication endpoints.
+Manual records are explicit trusted-operator attestations, **not cryptographic
+proof or an authentication mechanism**. A reviewer name in JSON does not itself
+establish who wrote it; protect/review these files through the repository's normal
+operator/source-review process. Never accept a customer's untrusted review JSON.
+
+### State and machine-readable evidence
+
+Per-image JSON retains existing fields and adds manifest/source verification
+facts, pre/post REST snapshots, and a structured `release` assessment:
+
+| State | Meaning |
+|---|---|
+| `PUBLISHED` | Existing registry image was retrieved; publication alone is not acceptance |
+| `AUTOMATED_CHECKS_PASSED` | All required automatic evidence passed; no manual association inference |
+| `ASSOCIATION_REVIEW_PENDING` | Automatic evidence passes but neither complete REST nor approved manual association evidence exists |
+| `RELEASE_VERIFIED` | All automatic evidence plus complete REST or exact-digest approved manual association evidence |
+| `RELEASE_BLOCKED` | Automatic evidence fails, API association explicitly wrong/invalid, or manual review rejected/invalid |
+
+The four-image `release-manifest.json` contains sourceCommit, exact repository,
+all four image names, available immutable/platform digests, architecture, separate
+size metrics, pull/privacy results, REST evidence, manual evidence (if supplied)
+and recomputed final per-image acceptance. Missing images are `MISSING_EVIDENCE`,
+not invented successes. Overall acceptance is `RELEASE_INCOMPLETE` unless all four
+are `RELEASE_VERIFIED`. Wrong/duplicate image/source/review targets are refused.
+Existing metadata schema fields are retained; `releaseSchemaVersion: 1` versions
+the new aggregate contract.
+
+### Manual-review record requirements
+
+The trusted owner reviewer must personally inspect exact package settings and
+the exact-digest automated artifact, confirm the source repository link and
+private visibility, inspect inherited access and Actions access, then supply one
+record per digest. No approval record is generated from successful pulls, source
+labels or prior agent observations. **No real approval record was created here.**
+
+Each record requires:
+
+- `packageName`: exact `clipforge/clip-{web,api,worker,migrate}`; immutable `digest`.
+- `repository`: `ragrats1403/clipforge`; `reviewer`: authorized owner `ragrats1403`.
+- `reviewedAt`: actual UTC ISO timestamp (not future); `decision`: explicitly
+  `APPROVED` or `REJECTED` after review, never a default approval.
+- `settingsEvidenceRef`: exact GitHub personal-container package settings URL.
+- `digestEvidenceRef`: intended repository's Actions run/artifact evidence URL
+  establishing the digest reviewed. Retain screenshots/approved receipts in a
+  protected durable evidence location before seven-day artifacts expire.
+- Boolean `repositoryLinked`, `privateVisibilityConfirmed`,
+  `inheritedAccessInspected`, `inheritedAccessEnabled`, `actionsAccessInspected`;
+  `actionsRepository` exact expected repository and observed `actionsRole`
+  (`read`, `write` or `admin`). Approval requires affirmative checks and inherited
+  access enabled under this policy. Rejected/invalid records cannot be overridden
+  by a correct REST association or by any other passing evidence.
+
+Settings URL pattern (replace component only):
+`https://github.com/users/ragrats1403/packages/container/clipforge%2Fclip-web/settings`.
+The evidence reference must not contain credentials or signed download parameters.
+Review is digest-bound, not reusable for another digest/package. Re-review after
+visibility, linkage or permission changes; there is no claim that a dated manual
+receipt continuously monitors access. Manual review cannot bypass failed image
+security. Raw credentials, response headers and arbitrary metadata are excluded.
+
+### Next approved four-image publication procedure (not executed)
+
+1. Review/push the new policy revision only after explicit approval and obtain
+   exact-SHA successful standard CI. Obtain a **new**, separately scoped publishing
+   authorization for that revision. Existing consumed authorizations do not apply.
+2. Use existing manual publishing workflow, `image=all`, approved main actor,
+   current gates and private repository; four supported application images only.
+   The gate now explicitly checks exact repository/actor ID and API private repo
+   identity before any build. No source push automatically publishes or deploys.
+3. The serial matrix keeps `max-parallel: 1`, but now uses `fail-fast: false`.
+   Rationale: optional association review is expected, so it should not cancel
+   three independent image reports. Each image still blocks its own security
+   failure, and the overall workflow remains failed/incomplete if any per-image
+   final acceptance gate fails. This is not a relaxation of privacy/ownership.
+4. Each successful automated verifier writes `release-{component}.json`, including
+   `API_ASSOCIATION_INCONCLUSIVE` where applicable. Upload that evidence **before**
+   the final acceptance gate. The gate exits nonzero on review-pending/blocked
+   images; a green build/push step never means a fully verified release. A security
+   failure before evidence completion produces no successful release report.
+5. Download the four authorized run artifacts to an ignored, protected local
+   evidence directory. Independently perform the manual reviews if REST is
+   inconclusive, store the records in a protected JSON array, then assemble the
+   final machine-readable manifest locally. This operation makes no network call:
+
+```powershell
+# Replace placeholders with the same exact reviewed source SHA and local paths.
+node scripts/ghcr-release-policy.mjs assemble <FULL_SOURCE_SHA> <EVIDENCE_DIRECTORY> <REVIEW_RECORDS_JSON>
+```
+
+The directory contains `release-web.json`, `release-api.json`,
+`release-worker.json`, `release-migrate.json`. Review records are optional when
+complete correct REST evidence exists; omit the final argument in that case.
+The command writes `release-manifest.json` and exits nonzero if incomplete.
+For the existing per-image gate:
+
+```powershell
+node scripts/ghcr-release-policy.mjs check-image <PER_IMAGE_REPORT_JSON>
+```
+
+It validates stored automatic evidence without a manual record, so missing REST
+association intentionally remains pending. Manual approval is a separate offline
+aggregate step, **not** a publishing rerun. Future runs must not overwrite the
+existing Web SHA tag; no image was rebuilt, republished or modified here.
+
+### Actual local validation and limitations
+
+Focused tests: **146 passed**, zero failed/skipped, four files, **4.20s**:
+64 publishing/shared-verifier, 31 read-only diagnostic, 44 release-policy and 7
+CI-safety tests. The previous null-association rejection expectation was updated
+to the explicitly authorized pending state; null/absent and wrong-association
+coverage remains. Tests include approved/rejected/missing/misbound reviews,
+public images, digest/pull failures, missing architecture/measurements, source
+and duplicate guards, four-image completeness and actual local CLI exit/output
+behavior using disposable synthetic evidence. No provider approval is fabricated.
+
+ESLint, Node syntax checks and actionlint/YAML validation passed. ShellCheck is
+unavailable; actionlint disables it explicitly and ignores only pre-existing
+constant-false cloud jobs. Gitleaks 8.30.1 scanned all six exact staged file bodies
+with zero findings; `git diff --cached --check` passed. The local commit SHA is
+supplied in the handoff. No unrelated
+application tests/builds or remote workflows were run.
+
+Changed files: `.github/workflows/docker-publish.yml`,
+`scripts/verify-ghcr-image.mjs`, new `scripts/ghcr-release-policy.mjs`,
+`tests/unit/ghcr-verification.test.ts`, new `tests/unit/ghcr-release-policy.test.ts`,
+and this document (preserving earlier local provider evidence).
+The read-only workflow/helper remain unchanged. No dependency/action was added.
+
+**Local policy implementation validated; remote policy execution NOT RUN.
+Actual four-image publication remains PARTIAL.** Existing Web automatic checks
+have real provider evidence below, but no owner manual approval record is supplied
+and the other three images remain unpublished. No `RELEASE_VERIFIED` claim is made
+for current real resources. Remaining risks are trusted-review integrity, dated
+access evidence, artifact expiry and optional API omission—not a reason to invent
+unsupported endpoints or widen token permissions. No GitHub setting/package,
+cloud, Stripe, MFA, canonical-data or staging resource was changed.
+
+## Authorized read-only execution — actual provider evidence, 2026-10-23
+
+Exactly one manual [read-only run #1](https://github.com/ragrats1403/clipforge/actions/runs/39875060726)
+executed at approved diagnostic revision
+`07c21469ecc6f96c388479a1a8b0340ecb321713`, branch main. Fresh preflight confirmed
+private repository visibility and remote main matched that SHA. The inspected
+workflow remained manual-only with `contents: read` and `packages: read`, temporary
+job token, no package-write/mutation/deployment steps or credentials. No additional
+dispatch or retry occurred.
+
+GitHub conclusion **Failure**, total **28s**, verify job **23s**. This is the
+intended nonzero exit for a mandatory **INCONCLUSIVE** association result, not a
+failed image pull. One sanitized evidence artifact was successfully uploaded.
+
+| Requirement | Classification | Actual evidence |
+|---|---|---|
+| Package identity | PASS | Package REST HTTP 200; name `clipforge/clip-web`, type `container`, owner `ragrats1403` |
+| Private visibility | PASS | Package REST HTTP 200, explicit visibility `private`; fresh UI settings also Private |
+| Repository association | INCONCLUSIVE | Package REST **omits repository entirely** (`repositoryState: absent`), not null; no authoritative nested identity/private fields available to this token |
+| Authenticated digest pull | PASS | GHCR login and registry authorization using temporary GITHUB_TOKEN; exact index digest content validation, Docker digest pull and RepoDigest/config inspection succeeded |
+| Linux AMD64 | PASS | Selected manifest and pulled image match Linux AMD64; original source SHA and OCI source label verified |
+| Compressed-size measurement | PASS | Nine unique selected-platform compressed layer descriptors validated; attestations excluded from selected-layer total |
+
+### Sanitized actual API evidence
+
+API version header: `2022-11-28`. The existing job token received:
+
+- Canonical repository endpoint: **HTTP 200**, full_name
+  `ragrats1403/clipforge`, private `true`.
+- User-scoped container package endpoint: **HTTP 200**, correct identity/type/
+  owner/private visibility above; `repository` property **ABSENT**. Thus there
+  was no `repository.full_name`, owner/name or privacy value to compare. This is
+  not HTTP unauthorized/forbidden/not-found, nor an explicit wrong repository.
+- Package version endpoint for **1430569089**: **HTTP 200**, exact version ID,
+  expected index digest and original SHA tag all matched.
+
+Fresh browser settings separately identify `ragrats1403/clipforge` as source,
+show inherited source access checked and Manage Actions access `clipforge` with
+role Admin. These UI observations corroborate earlier linkage/access evidence,
+but do not turn absent API association evidence into a workflow PASS. The
+`registry.repository` report field represents checked OCI source identity, not
+an invented GitHub package-association property.
+
+**Diagnostic finding:** the original compound assertion necessarily fails on the
+currently observed response because optional `repository` is omitted. This is
+now a demonstrated API-evidence limitation for this read-only job token, not a
+genuine observed wrong link or rejected HTTP request. The original publishing
+token's historical JSON was not captured, so this run does not prove its exact
+historical payload or establish why GitHub omits the property. No transient
+propagation explanation, token-write/read equivalence or fallback is assumed.
+Privacy/association policy remains unchanged; verifier code was not altered.
+
+### Actual image identities and sizes
+
+Existing image: `ghcr.io/ragrats1403/clipforge/clip-web`.
+Original source SHA/tag: `a286668836dbcdb0f7b658e76fcf2a4799749894`.
+
+```text
+Verified index: sha256:8686c6f230a0b100b7a52b2176b269f423c568fbde2f7d2920121229889b410b
+Linux AMD64:    sha256:d80060e0c68c1878472bbc17657b47d46332639ca652b29bc095ee9ad18604e8
+```
+
+| Measurement | Bytes | Meaning |
+|---|---:|---|
+| Selected compressed layers | 96,823,350 | Nine unique Linux AMD64 compressed layers; excludes attestations/other platforms |
+| Registry referenced bytes | 99,684,875 | Includes manifest/config/attestation references, not billed physical storage |
+| Docker local unpacked Size | 288,091,343 | Actual runner image inspection; not compressed transfer size |
+
+Per-layer compressed byte counts, in report order:
+28,228,321; 3,306; 51,783,182; 1,712,601; 444; 93; 1,138; 14,848,368; 245,897.
+Full per-layer digests are retained in the JSON evidence. Actual network transfer
+bytes were not measured; do not equate descriptor totals with wire traffic.
+
+### Evidence preservation and stop boundary
+
+Artifact: `ghcr-web-readonly-39875060726`, ID **12467866672**, seven-day retention.
+The artifact ZIP was fetched read-only using the existing local Git helper
+credential (no new token) and its SHA-256 independently matched GitHub's digest:
+
+```text
+sha256:499a449a8e5de919b86716839472261a86cd2d8b17c2a0bfe1be88229ac0a6aa
+```
+
+Ignored local evidence:
+`.deploy-test-git-audit/ghcr-readonly-39875060726/ghcr-readonly-report.json` and its
+ZIP. An ignored download helper `fetch-ghcr-report.mjs` contains no credentials;
+credentials stayed in memory and signed download locations were not logged.
+
+**Overall: INCONCLUSIVE. GHCR publication remains PARTIAL.** Five actual provider
+checks passed; no mandatory association PASS is claimed. The single read-only
+execution authorization is consumed. No rerun, verifier modification, source
+commit/push, publishing/retagging/deletion, package access/visibility change, PAT,
+cloud/deployment, Stripe, MFA, canonical-data or staging-volume operation occurred.
+Only this tracked document was updated locally, uncommitted and unpushed; ignored
+download/evidence files remain local. No unrelated tests/builds were rerun.
+
+## Approved read-only workflow commit push — standard CI PASS, 2026-10-23
+
+User-approved commit `07c21469ecc6f96c388479a1a8b0340ecb321713` was pushed
+normally to `origin/main` (`7bef933..07c2146`). Fresh browser inspection confirmed
+the repository remained **Private**. Local preflight verified exact approved HEAD,
+branch `main`, a clean working tree, correct origin URL and exactly the six reviewed
+files listed below. Post-push `git ls-remote origin refs/heads/main` matched the
+approved full SHA. No force push, amend, history rewrite or additional commit.
+
+Automatic [standard CI #5](https://github.com/ragrats1403/clipforge/actions/runs/39874067112)
+completed **Success** in **5m 27s**; its
+[validate job](https://github.com/ragrats1403/clipforge/actions/runs/39874067112/job/120155245688)
+took **5m 23s** on a GitHub-hosted Linux runner.
+
+| Hosted check | Actual result |
+|---|---|
+| Prisma generation / validation | PASS, 3s / 2s |
+| TypeScript | PASS, 29s |
+| ESLint | PASS, 7s |
+| Full unit suite | 330 passed, 0 failed/skipped; 36 files; Vitest 13.10s, step 14s |
+| New read-only diagnostic tests | 31 passed, 44ms; included in unit total, mocked providers/Docker |
+| Shared/publishing GHCR verifier tests | 65 passed, 107ms; included in unit total |
+| Full isolated integration suite | 168 passed, 0 failed, 10 intentional provider skips; 29 passed / 4 skipped files; Vitest 155.61s, step 2m 40s |
+| Production application/shared-package builds | PASS, 46s |
+| Disposable dependency teardown | PASS, 1s |
+
+Real Whisper, Ollama/Qwen, vision-model and paid-provider opt-ins remained
+intentionally disabled and reported as skips; deterministic integration tests
+were not filtered. No Stripe credentials or canonical/staging database access
+were supplied. One nonfatal annotation warns that pinned Node-20-targeting
+actions are forced to Node 24. No failed tests or failed CI steps occurred.
+
+**Workflow implementation / standard CI: PASS. Real read-only GHCR verification:
+NOT RUN. GHCR publication: PARTIAL, unchanged.** Mocked tests on a hosted runner
+do not prove actual package API association, authenticated pulls or registry size.
+The historical association failure remains unresolved.
+
+No `verify-ghcr-readonly.yml` or `docker-publish.yml` execution was triggered.
+No package visibility/access, registry content, PAT, cloud infrastructure,
+deployment, Stripe, MFA, canonical data or staging volume was modified. Only this
+evidence document was updated locally after push, uncommitted and unpushed.
+
+Next action requiring **separate approval**: execute one manual read-only workflow
+from the reviewed main revision, exact default existing Web image and allowlisted
+index digest. It uses only `contents: read` / `packages: read`, gathers sanitized
+association fields plus digest-pull/size evidence, and cannot publish. This is
+not authorization to dispatch or rerun any publishing workflow.
+
 ## Read-only GHCR workflow — local implementation, 2026-10-23
 
 Implemented `.github/workflows/verify-ghcr-readonly.yml` and

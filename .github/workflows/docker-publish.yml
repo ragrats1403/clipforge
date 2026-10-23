@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   approve:
-    if: github.ref == 'refs/heads/main' && vars.GHCR_PUBLISH_ENABLED == 'true' && vars.GHCR_PRIVATE_CONFIRMED == 'true'
+    if: github.repository == 'ragrats1403/clipforge' && github.actor_id == '91531302' && github.ref == 'refs/heads/main' && vars.GHCR_PUBLISH_ENABLED == 'true' && vars.GHCR_PRIVATE_CONFIRMED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -37,6 +37,10 @@ jobs:
           import { appendFileSync } from 'node:fs';
           const e=process.env;
           if(!e.ALLOWED_ACTORS.split(',').map(x=>x.trim()).includes(e.GITHUB_ACTOR_ID))throw Error('Actor not approved');
+          const repo=await fetch(`https://api.github.com/repos/${e.GITHUB_REPOSITORY}`,{headers:{Authorization:`Bearer ${e.GH_TOKEN}`,Accept:'application/vnd.github+json'}});
+          if(!repo.ok)throw Error('Cannot verify private repository');
+          const identity=await repo.json();
+          if(identity.full_name!=='ragrats1403/clipforge'||identity.private!==true)throw Error('Intended private repository required');
           const response=await fetch(`https://api.github.com/repos/${e.GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&head_sha=${e.GITHUB_SHA}&status=completed&per_page=100`,{headers:{Authorization:`Bearer ${e.GH_TOKEN}`,Accept:'application/vnd.github+json'}});
           if(!response.ok)throw Error('Cannot verify CI');
           const runs=(await response.json()).workflow_runs;
@@ -54,7 +58,8 @@ jobs:
       packages: write
     strategy:
       max-parallel: 1
-      fail-fast: true
+      # Independent image evidence; no release approval is inferred from a push.
+      fail-fast: false
       matrix:
         image: ${{ fromJSON(needs.approve.outputs.images) }}
     env:
@@ -98,6 +103,7 @@ jobs:
           cache-from: type=gha,scope=clip-${{ matrix.image }}
           cache-to: type=gha,mode=min,scope=clip-${{ matrix.image }}
       - name: Verify private package, registry sizes and authenticated digest pull
+        id: verify
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           COMPONENT: ${{ matrix.image }}
@@ -108,3 +114,7 @@ jobs:
           name: release-${{ matrix.image }}-${{ github.sha }}
           path: release-${{ matrix.image }}.json
           retention-days: 7
+      - name: Require final per-image release acceptance
+        env:
+          COMPONENT: ${{ matrix.image }}
+        run: node scripts/ghcr-release-policy.mjs check-image "release-${COMPONENT}.json"

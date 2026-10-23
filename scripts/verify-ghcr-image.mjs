@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { writeFile, appendFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { URL, pathToFileURL } from 'node:url';
+import { associationEvidence, assessImageRelease } from './ghcr-release-policy.mjs';
 
 const exec = promisify(execFile);
 const digestPattern = /^sha256:[a-f0-9]{64}$/;
@@ -41,24 +42,20 @@ async function verifyImage(input, { request = fetch, runDocker = docker, onRegis
     let value;
     try { value = JSON.parse(bytes.toString('utf8')); }
     catch { throw new VerificationError('Invalid registry or GitHub JSON'); }
-    return { value, bytes, headers: response.headers };
+    return { value, bytes, headers: response.headers, status: response.status };
   }
   const apiHeaders = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
   async function checkPrivacy() {
     const { value: repo } = await read(`https://api.github.com/repos/${repository}`, apiHeaders);
     requireCheck(repo.full_name === repository && repo.private === true, 'Repository must remain private');
-    const { value: pkg } = await read(`https://api.github.com/users/ragrats1403/packages/container/${encodeURIComponent(packageName)}`, apiHeaders);
+    const { value: pkg, status: httpStatus } = await read(`https://api.github.com/users/ragrats1403/packages/container/${encodeURIComponent(packageName)}`, apiHeaders);
     requireCheck(pkg.name === packageName && pkg.package_type === 'container' && pkg.owner?.login === 'ragrats1403', 'Package identity mismatch');
     requireCheck(pkg.visibility === 'private', 'Package must remain private');
-    // GitHub's package schema makes repository optional/nullable. Missing evidence
-    // is inconclusive, never a proven wrong association and never a success.
-    requireCheck(pkg.repository && typeof pkg.repository === 'object' && !Array.isArray(pkg.repository), 'Package repository association unavailable (inconclusive)');
-    requireCheck(typeof pkg.repository.full_name === 'string', 'Package repository full_name unavailable (inconclusive)');
-    requireCheck(pkg.repository.full_name === repository, 'Package repository identity mismatch');
-    requireCheck(typeof pkg.repository.private === 'boolean', 'Package repository privacy unavailable (inconclusive)');
-    requireCheck(pkg.repository.private === true, 'Associated repository must remain private');
+    const association = associationEvidence(pkg);
+    requireCheck(!['API_ASSOCIATION_INVALID', 'API_ASSOCIATION_MISMATCH'].includes(association.status), 'Package repository identity mismatch or invalid association evidence');
+    return { ...association, httpStatus, packageName };
   }
-  if (enforcePrivacy) await checkPrivacy();
+  const before = enforcePrivacy ? await checkPrivacy() : null;
   const tokenUrl = new URL('https://ghcr.io/token');
   tokenUrl.searchParams.set('service', 'ghcr.io'); tokenUrl.searchParams.set('scope', `repository:${registryPath}:pull`);
   const { value: registryAuth } = await read(tokenUrl.toString(), { Authorization: `Basic ${Buffer.from(`${actor}:${token}`).toString('base64')}` });
@@ -122,8 +119,10 @@ async function verifyImage(input, { request = fetch, runDocker = docker, onRegis
   requireCheck(actual.Os === 'linux' && actual.Architecture === 'amd64', 'Pulled platform mismatch');
   requireCheck(actual.Config?.Labels?.['org.opencontainers.image.revision'] === sha && actual.Config?.Labels?.['org.opencontainers.image.source'] === `https://github.com/${repository}`, 'Pulled source identity mismatch');
   requireCheck(Number.isSafeInteger(actual.Size) && actual.Size > 0, 'Unpacked image size unavailable');
-  if (enforcePrivacy) await checkPrivacy(); // Publishing still requires strict pre/post checks.
-  return { schemaVersion: 1, image, commit: sha, digest, platformDigest, platform: 'linux/amd64', ...(enforcePrivacy ? { visibility: 'private' } : {}), repository, authenticatedDigestPull: true, compressedLayers, compressedLayerBytes, registryReferencedBytes, localUnpackedBytes: actual.Size, sizeAccounting: 'Unique runnable compressed layers; registry referenced bytes additionally include config/manifests/attestations. Not billed account storage or deduplication across packages.' };
+  const after = enforcePrivacy ? await checkPrivacy() : null; // Identity/privacy remain strict pre/post checks.
+  const result = { schemaVersion: 1, image, commit: sha, digest, platformDigest, platform: 'linux/amd64', ...(enforcePrivacy ? { visibility: 'private', restAssociation: after, associationSnapshots: { before, after } } : {}), repository, authenticatedDigestPull: true, manifestIntegrityVerified: true, sourceIdentityVerified: true, compressedLayers, compressedLayerBytes, registryReferencedBytes, localUnpackedBytes: actual.Size, sizeAccounting: 'Unique runnable compressed layers; registry referenced bytes additionally include config/manifests/attestations. Not billed account storage or deduplication across packages.' };
+  if (enforcePrivacy) result.release = assessImageRelease(result);
+  return result;
 }
 
 // Registry evidence alone never asserts package privacy or GitHub association.
@@ -135,7 +134,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     requireCheck(process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && process.env.GITHUB_REF === 'refs/heads/main', 'Manual main dispatch required');
     const result = await verifyPublishedImage({ repository: process.env.GITHUB_REPOSITORY, sha: process.env.GITHUB_SHA, component: process.env.COMPONENT, image: process.env.IMAGE, digest: process.env.DIGEST, token: process.env.GH_TOKEN, actor: process.env.GITHUB_ACTOR });
     await writeFile(`release-${process.env.COMPONENT}.json`, `${JSON.stringify(result, null, 2)}\n`);
-    await appendFile(process.env.GITHUB_STEP_SUMMARY, `${result.image}@${result.digest}: PRIVATE; authenticated digest pull PASS; compressed layers ${result.compressedLayerBytes} bytes; registry referenced ${result.registryReferencedBytes} bytes; local unpacked ${result.localUnpackedBytes} bytes.\n`);
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, `${result.image}@${result.digest}: ${result.release.automatedChecks}; PRIVATE; authenticated digest pull PASS; association ${result.restAssociation.status}; release ${result.release.acceptanceStatus}; compressed layers ${result.compressedLayerBytes} bytes; registry referenced ${result.registryReferencedBytes} bytes; local unpacked ${result.localUnpackedBytes} bytes. A successful push is not release approval.\n`);
   } catch (error) {
     console.error(error instanceof VerificationError ? error.message : 'GHCR verification did not complete'); process.exitCode = 1;
   }
