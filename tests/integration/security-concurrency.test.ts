@@ -20,12 +20,25 @@ describe('security concurrency',()=>{
  afterAll(async()=>{await db.user.deleteMany({where:{externalId:{startsWith:'race-'}}});await redis.quit();await db.$disconnect()});
  it('never rotates a challenge revoked while TOTP verification is in flight',async()=>{
   const f=await fixture(),challenge=await session(f.user.id);
+  const sessionIdsBefore=(await db.session.findMany({where:{userId:f.user.id},select:{id:true}})).map(s=>s.id).sort();
   // A database barrier pauses the replay-protection write after verification read.
   let release!:()=>void,entered!:()=>void;const ready=new Promise<void>(r=>entered=r),gate=new Promise<void>(r=>release=r);
   const blocker=db.$transaction(async tx=>{await tx.$queryRaw`SELECT id FROM "MfaCredential" WHERE "userId"=${f.user.id} FOR UPDATE`;entered();await gate});await ready;
   const verification=mfa.verify(f.user.id,challenge.id,{code:otp(f.secret)},'race-revocation');
+  // Observe the expected rejection before logout/blocker awaits can yield.
+  const observedVerification=verification.then(
+   value=>({kind:'resolved' as const,value}),
+   (error:unknown)=>({kind:'rejected' as const,error}),
+  );
   await auth.logout(challenge.id);release();await blocker;
-  expect(wins(await Promise.allSettled([verification]))).toBe(0);
+  const result=await observedVerification;
+  expect(result.kind).toBe('rejected');
+  if(result.kind!=='rejected')throw new Error('Revoked challenge unexpectedly verified');
+  expect(result.error).toMatchObject({code:'AUTHENTICATION_REQUIRED',status:401});
+  const revoked=await db.session.findUniqueOrThrow({where:{id:challenge.id}});
+  expect(revoked.revokedAt).not.toBeNull();expect(revoked.assurance).toBe('MFA_REQUIRED');
+  expect((await db.session.findMany({where:{userId:f.user.id},select:{id:true}})).map(s=>s.id).sort()).toEqual(sessionIdsBefore);
+  expect((await db.mfaCredential.findUniqueOrThrow({where:{userId:f.user.id}})).lastAcceptedStep).toBeNull();
   expect(await db.session.count({where:{userId:f.user.id,revokedAt:null,assurance:'ADMIN_MFA_VERIFIED'}})).toBe(0);
   await expect(auth.authenticate(challenge.token,true)).rejects.toBeTruthy();
  });

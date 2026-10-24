@@ -1,5 +1,143 @@
 # Phase 3H.1C — Private GHCR publication preflight
 
+## MFA concurrency rejection-observer correction — local verification, 2026-10-23
+
+This follow-up supersedes the proposed-only fix in the historical CI failure
+receipt below. The retained CI log identifies the expected `AUTHENTICATION_REQUIRED`
+HTTP 401 from `MfaService` in
+`never rotates a challenge revoked while TOTP verification is in flight`
+(`tests/integration/security-concurrency.test.ts`). The promise was created before
+the logout and transaction-blocker awaits, but its first rejection observer was
+attached afterward. The denial was correct; the temporary unobserved rejection
+was a test-harness defect, not an authentication bypass.
+
+The test now immediately attaches both fulfillment and rejection handlers, before
+any subsequent await. It explicitly rejects unexpected fulfillment, requires the
+401/code, and verifies that the challenge remains revoked and MFA_REQUIRED, the
+session-ID set is unchanged, the accepted-TOTP step is unchanged, no active admin
+assurance exists, and the revoked token cannot authenticate. No application,
+controller, service, workflow, verifier, or release-policy behavior changed. No
+process-level rejection suppression was added.
+
+Local commands used Node 24.10.0 / pnpm 11.19.0 and the existing guarded
+`pnpm test:integration` runner. Each invocation creates a fresh allowlisted
+`clip_integration_*` template, applies 24 migrations, clones per-file databases,
+assigns a random queue namespace, and cleans up only its owned databases.
+
+| Executed local check | Result |
+|---|---|
+| Focused affected test | PASS: 1 passed, 21 name-filter skips |
+| Entire security-concurrency file | PASS: 22 passed, 0 skipped; 12.44s |
+| Five additional focused runs, each fresh database | PASS: 5/5, each 1 passed / 21 name-filter skips; Vitest 33.58s, 13.03s, 13.30s, 10.20s, 7.71s |
+| Related `mfa.test.ts`, `auth.test.ts`, `mfa-key-rotation.test.ts` | PASS: 12 tests in 3 files, 24.70s |
+| Entire unit suite (`pnpm test`) | PASS: 373 tests in 37 files, 141.23s; includes GHCR policy/verifier regressions |
+| `pnpm typecheck` | PASS |
+| `pnpm lint` | PASS, zero warnings |
+| Full unfiltered isolated integration suite (`pnpm test:integration`) | PASS: 168 passed, 10 intentional provider skips; 29 passed / 4 skipped files; 464.40s; no unhandled rejection reported |
+
+The initial local attempt could not reach PostgreSQL before tests ran. After the
+Docker restart, an attempted concurrency-file run hit Redis connection refusal
+during initial enrollment (1 failed / 21 passed), not the target assertion. The
+restarted development containers had no published dependency host ports. Neither
+environment failure is counted as a passing run. With task-owned dependencies
+ready, the whole file and subsequent repeat runs passed without unhandled errors.
+PostgreSQL used a separate ephemeral container on loopback port 55432; Redis and
+CI MinIO/Mailpit were task-owned dependencies on the fixture-required ports.
+No connection to `clip_platform` or staging PostgreSQL/MinIO persistence was used.
+
+Completion resumed on 2026-10-25 after workstation shutdown. The retained full
+integration log contains the completed Vitest success summary above; it does not
+contain an unhandled-error summary or runner failure. The old shell exit status
+is no longer available after reboot. No redundant full-suite rerun is claimed.
+The six task-owned disposable containers (`clip-ci-mfarace-20261023-0930` services
+and the two `clip-ci-mfarace-*-isolated` containers) were inspected: no persistent
+mounts, with PostgreSQL/MinIO using tmpfs. They were removed after testing. Normal
+development, staging, their volumes, and the unrelated Discord project were
+preserved; no broad Docker prune was used. Discarded fixture data is disposable
+and can be recreated from Compose, not recovered from these removed containers.
+
+Final verification: both exact staged files passed Gitleaks with redacted output
+and the existing configuration; staged whitespace/diff checks passed. Only these
+two tracked files are included in the local correction commit. No build was
+repeated for this test/documentation-only change.
+Remote CI for this correction is NOT RUN: no push, publication, GHCR diagnostic,
+package change, deployment, Stripe action, or canonical data change is authorized
+or performed by this follow-up. Previous local documentation evidence is retained.
+
+Modified tracked files: `tests/integration/security-concurrency.test.ts` and
+`docs/PHASE_3H_1C.md` only.
+
+## Approved release-policy push — standard CI FAILED, 2026-10-23
+
+Approved commit `be66a00412fe6570a502e90c8dd6aebc77196318` was pushed normally
+to origin/main (`07c2146..be66a00`). Preflight verified the Private repository,
+exact local main SHA, clean working tree, correct origin and exactly the six
+reviewed files listed in the policy section below. Post-push remote main matched
+the approved full SHA. Privacy, digest verification, association review and final
+fail-closed acceptance gates were inspected and retained. No history rewrite,
+extra commit or extra push occurred.
+
+Automatic [standard CI #6](https://github.com/ragrats1403/clipforge/actions/runs/39883356194)
+finished **Failure**, total **3m 32s**;
+[validate job](https://github.com/ragrats1403/clipforge/actions/runs/39883356194/job/120185696015)
+duration **3m 28s**.
+
+| Hosted check | Actual result |
+|---|---|
+| Prisma generation / validation | PASS, 2s / 5s |
+| TypeScript | PASS, 17s |
+| ESLint | PASS, 4s |
+| Full unit suite | 373 passed, 0 failed/skipped; 37 files; Vitest 8.16s, step 9s |
+| Release-policy regression | 44 passed, 78ms; included in unit total |
+| Shared/publishing verifier regression | 64 passed, 53ms; included in unit total |
+| Isolated integration assertions | 168 passed, 10 intentional provider skips; 29 passed / 4 skipped files |
+| Integration process | **FAIL**, one unhandled rejection; Vitest 93.15s, step 1m 36s, exit 1 |
+| Production builds | **SKIPPED** because integration failed; no new-revision build PASS claimed |
+
+The provider skips remain intentional; no deterministic test was filtered. All
+integration assertions passing does **not** make this suite PASS: Vitest correctly
+failed on an unhandled error that can otherwise cause false-positive results.
+
+### Exact failure and read-only diagnosis
+
+Original job logs retrieved read-only show:
+
+```text
+Unhandled Rejection
+DomainError: Authentication required
+apps/api/src/mfa.service.ts:30:130
+code: AUTHENTICATION_REQUIRED, status: 401
+Errors: 1 error
+```
+
+Vitest identifies `tests/integration/security-concurrency.test.ts`, latest test
+`never rotates a challenge revoked while TOTP verification is in flight`.
+Read-only source inspection found that lines 26–28 create the verification promise,
+then await logout and release/await the transaction blocker before attaching
+`Promise.allSettled([verification])`. A rejected verification can therefore remain
+temporarily unobserved. The service's atomic session revalidation at line 30 rejects
+the deliberately revoked challenge with 401, as security policy requires.
+This deferred-handler window explains the unhandled-rejection failure; no GHCR
+release-policy assertion failed. The concurrency test and MFA runtime files were
+not changed by the approved commit and have not been edited here.
+
+Proposed targeted follow-up, **not implemented**: attach the rejection observation
+immediately when starting verification (e.g. create the allSettled promise before
+awaiting logout/blocker), then retain the same rejection and no-session-rotation
+assertions. Run the focused race test and full isolated suite before proposing a
+new reviewed commit. Do not ignore unhandled errors, suppress the assertion, change
+MFA runtime behavior or rerun CI as a substitute for fixing handler timing.
+
+**Publication readiness: PARTIAL / NOT READY for a publication attempt.** The
+policy unit regressions passed, but this exact SHA lacks successful standard CI,
+and its builds remain unverified. The publishing gate must continue refusing it.
+No subsequent fix, retry, workflow dispatch, package/manual-approval record,
+visibility/access setting, PAT, cloud/deployment, Stripe/MFA, canonical-data or
+staging-volume change was made. Only this tracked evidence document was updated
+locally, uncommitted/unpushed; an ignored log-reader helper and screenshot preserve
+safe evidence. Per instruction, stop after reporting the failure before further
+code changes or execution.
+
 ## Final two-lane verification policy — local implementation, 2026-10-23
 
 This section supersedes the earlier requirement that missing optional REST
