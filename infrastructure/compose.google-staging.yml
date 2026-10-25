@@ -1,0 +1,115 @@
+# Preparation only. Use with compose.production.yml; never use local staging env.
+# Requires Compose >=2.24.4 for !reset / !override. No build or VM provisioning.
+name: clip-google-staging
+x-staging-environment: &staging-environment
+  NODE_ENV: production
+  AUTH_MODE: session
+  DEV_AUTH_ENABLED: "false"
+  SESSION_COOKIE_SECURE: "true"
+  WORKER_CONCURRENCY: "1"
+  QUEUE_NAMESPACE: clip-google-staging
+  API_HOST: 0.0.0.0
+  API_PORT: "3001"
+  SHUTDOWN_GRACE_PERIOD_MS: "300000"
+  # Both fingerprint creation (API) and inference (worker) must see the same model.
+  SEMANTIC_MODEL: "${SEMANTIC_MODEL:?validated staging model profile required}"
+  SEMANTIC_BATCH_SIZE: "8"
+  SEMANTIC_PROVIDER_MAX_RETRIES: "2"
+  REFINEMENT_BATCH_SIZE: "4"
+  MAX_JOB_RETRIES: "3"
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
+    mem_limit: 768m
+    stop_grace_period: 90s
+    logging: &bounded-logs { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+  redis:
+    image: redis:8-alpine@sha256:3811787313eba226a2ef38658c6ccb91cd5e110edc89c37767de373120a0e5a0
+    mem_limit: 256m
+    command: [redis-server, --appendonly, "yes", --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    stop_grace_period: 60s
+    logging: *bounded-logs
+  minio:
+    mem_limit: 512m
+    stop_grace_period: 90s
+    logging: *bounded-logs
+  minio-init:
+    mem_limit: 128m
+  api:
+    image: ghcr.io/ragrats1403/clipforge/clip-api@sha256:6a993a1990f9845885b6c6da63c1768adc89a89d8c090fd2304971a6f094b6d6
+    build: !reset null
+    platform: linux/amd64
+    environment: *staging-environment
+    mem_limit: 768m
+    cpus: 1
+    stop_grace_period: 310s
+    logging: *bounded-logs
+  web:
+    image: ghcr.io/ragrats1403/clipforge/clip-web@sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946
+    build: !reset null
+    platform: linux/amd64
+    mem_limit: 512m
+    cpus: 1
+    healthcheck: { test: [CMD, node, -e, "fetch('http://localhost:3000/login').then(r=>{if(!r.ok)process.exit(1)})"], interval: 15s, timeout: 5s, retries: 10 }
+    logging: *bounded-logs
+  worker:
+    image: ghcr.io/ragrats1403/clipforge/clip-worker@sha256:c92c98595d69312c8fbd360fb7fc28d504b83ac1dd7a8aa89d29c9440e131931
+    build: !reset null
+    platform: linux/amd64
+    environment: *staging-environment
+    mem_limit: 1536m
+    cpus: 3
+    scale: 1
+    stop_grace_period: 310s
+    logging: *bounded-logs
+    depends_on:
+      ollama: { condition: service_healthy }
+      staging-whisper: { condition: service_started }
+  migrate:
+    image: ghcr.io/ragrats1403/clipforge/clip-migrate@sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2
+    build: !reset null
+    platform: linux/amd64
+    mem_limit: 512m
+  proxy:
+    image: caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    ports: !override ["80:80", "443:443"]
+    environment:
+      STAGING_HOSTNAME: "${STAGING_HOSTNAME:?approved public hostname required}"
+    volumes: !override [./Caddyfile.google-staging:/etc/caddy/Caddyfile:ro, caddy-data:/data]
+    mem_limit: 128m
+    logging: *bounded-logs
+  ollama:
+    # Public registry index inspected read-only; cloud runtime acceptance still pending.
+    image: "${OLLAMA_IMAGE:?reviewed Ollama image digest required}"
+    platform: linux/amd64
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_CONTEXT_LENGTH: "4096"
+      OLLAMA_KEEP_ALIVE: "0"
+      CUDA_VISIBLE_DEVICES: "-1"
+      HIP_VISIBLE_DEVICES: "-1"
+      GGML_VK_VISIBLE_DEVICES: "-1"
+      OLLAMA_VULKAN: "false"
+    volumes: [google-ollama-models:/root/.ollama]
+    mem_limit: "${OLLAMA_MEMORY_LIMIT:?validated model memory guard required}"
+    cpus: 3
+    restart: unless-stopped
+    healthcheck: { test: [CMD, ollama, list], interval: 15s, timeout: 5s, retries: 20 }
+    logging: *bounded-logs
+  staging-whisper:
+    image: fedirz/faster-whisper-server@sha256:760e5e43d427dc6cfbbc4731934b908b7de9c7e6d5309c6a1f0c8c923a5b6030
+    environment:
+      WHISPER__MODEL: Systran/faster-whisper-base.en
+      WHISPER__INFERENCE_DEVICE: cpu
+      WHISPER__COMPUTE_TYPE: int8
+      WHISPER__CPU_THREADS: "2"
+    volumes: [google-whisper-cache:/root/.cache/huggingface]
+    mem_limit: 1536m
+    cpus: 2
+    restart: unless-stopped
+    logging: *bounded-logs
+volumes:
+  google-ollama-models: {}
+  google-whisper-cache: {}

@@ -1,0 +1,17 @@
+{$STAGING_HOSTNAME} {
+  encode zstd gzip
+  header Strict-Transport-Security "max-age=31536000"
+  # Do not expose operational diagnostics or development API documentation.
+  @private path /api/metrics /api/metrics/* /api/openapi /api/openapi/*
+  respond @private 404
+  handle_path /api/* {
+    reverse_proxy api:3001
+  }
+  # Preserve the original path/host for MinIO presigned signature validation.
+  handle /{$S3_BUCKET}/* {
+    reverse_proxy minio:9000
+  }
+  handle {
+    reverse_proxy web:3000
+  }
+}

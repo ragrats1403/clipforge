@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "repository": "ragrats1403/clipforge",
+  "sourceCommit": "7d39f98d19874dc97a133ab2e5c0190950d74e04",
+  "platform": "linux/amd64",
+  "publicationRun": "https://github.com/ragrats1403/clipforge/actions/runs/40123846920",
+  "workflowConclusion": "failure",
+  "releaseAcceptance": "RELEASE_VERIFIED",
+  "evidenceSha256": "b283c358f6c5f2622cb06d9a05c39746194d04cb4a5de7c506c967fb5c716bb2",
+  "deploymentAuthorized": false,
+  "images": {
+    "web": "ghcr.io/ragrats1403/clipforge/clip-web@sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946",
+    "api": "ghcr.io/ragrats1403/clipforge/clip-api@sha256:6a993a1990f9845885b6c6da63c1768adc89a89d8c090fd2304971a6f094b6d6",
+    "worker": "ghcr.io/ragrats1403/clipforge/clip-worker@sha256:c92c98595d69312c8fbd360fb7fc28d504b83ac1dd7a8aa89d29c9440e131931",
+    "migrate": "ghcr.io/ragrats1403/clipforge/clip-migrate@sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2"
+  }
+}

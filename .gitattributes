@@ -1,0 +1,2 @@
+# Release evidence hashes bind exact UTF-8/LF bytes across Windows/Linux checkouts.
+infrastructure/releases/*.json text eol=lf

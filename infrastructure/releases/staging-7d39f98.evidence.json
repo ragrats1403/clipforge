@@ -1,0 +1,447 @@
+{
+  "releaseSchemaVersion": 1,
+  "sourceCommit": "7d39f98d19874dc97a133ab2e5c0190950d74e04",
+  "repository": "ragrats1403/clipforge",
+  "images": [
+    {
+      "schemaVersion": 1,
+      "image": "ghcr.io/ragrats1403/clipforge/clip-web",
+      "commit": "7d39f98d19874dc97a133ab2e5c0190950d74e04",
+      "digest": "sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946",
+      "platformDigest": "sha256:59010cff850164da1cb7df2973060138a9585965aa7ade8c3efc7bf8ff56a04f",
+      "platform": "linux/amd64",
+      "visibility": "private",
+      "restAssociation": {
+        "status": "API_ASSOCIATION_INCONCLUSIVE",
+        "propertyState": "absent",
+        "httpStatus": 200,
+        "packageName": "clipforge/clip-web"
+      },
+      "associationSnapshots": {
+        "before": {
+          "status": "API_ASSOCIATION_INCONCLUSIVE",
+          "propertyState": "absent",
+          "httpStatus": 200,
+          "packageName": "clipforge/clip-web"
+        },
+        "after": {
+          "status": "API_ASSOCIATION_INCONCLUSIVE",
+          "propertyState": "absent",
+          "httpStatus": 200,
+          "packageName": "clipforge/clip-web"
+        }
+      },
+      "repository": "ragrats1403/clipforge",
+      "authenticatedDigestPull": true,
+      "manifestIntegrityVerified": true,
+      "sourceIdentityVerified": true,
+      "compressedLayers": [
+        {
+          "digest": "sha256:abe1fea375429ba91b23776f15f53da4ed790fa2b779b40d20f21e69bd66de5a",
+          "bytes": 28228321
+        },
+        {
+          "digest": "sha256:8f7cbdf3aa6bb5e2b87dd7f1c5425c4cee536649db261f1f65cdd0e829ace74c",
+          "bytes": 3306
+        },
+        {
+          "digest": "sha256:5c9fd4d046e58e765613f4b5a3da3509865ea6fa4613b35f8d01440d587d28e5",
+          "bytes": 51783182
+        },
+        {
+          "digest": "sha256:65ff6cea708f479e6d3891d83940a676110fe57d5e15929511537df36b1cc1d5",
+          "bytes": 1712601
+        },
+        {
+          "digest": "sha256:42ed47a5fd44a0c08d408b2b23cbec2c41e88b3592b57866106964f06d60dd44",
+          "bytes": 444
+        },
+        {
+          "digest": "sha256:9a179050e6cae0edf119a03188e2763040de1811d9983abbf8870188fa18cae0",
+          "bytes": 93
+        },
+        {
+          "digest": "sha256:9385b5049b6b9ca6af624e510df9f0645ef7c0951d6b30a4ab71f8f87b340569",
+          "bytes": 1138
+        },
+        {
+          "digest": "sha256:09373fc52b2c27e3291f81099630f818d81009bf8ee9e7d894d1dc03caa9df6a",
+          "bytes": 14848369
+        },
+        {
+          "digest": "sha256:9e181e62efb55aa6dd033175ce20f785579cff02d57559278057a89a0d7a05b9",
+          "bytes": 245890
+        }
+      ],
+      "compressedLayerBytes": 96823344,
+      "registryReferencedBytes": 99684870,
+      "localUnpackedBytes": 288091343,
+      "sizeAccounting": "Unique runnable compressed layers; registry referenced bytes additionally include config/manifests/attestations. Not billed account storage or deduplication across packages.",
+      "release": {
+        "publicationStatus": "PUBLISHED",
+        "automatedChecks": "AUTOMATED_CHECKS_PASSED",
+        "restAssociation": {
+          "status": "API_ASSOCIATION_INCONCLUSIVE",
+          "propertyState": "absent",
+          "httpStatus": 200,
+          "packageName": "clipforge/clip-web"
+        },
+        "manualAssociation": {
+          "status": "MANUAL_ASSOCIATION_VERIFIED",
+          "evidence": {
+            "packageName": "clipforge/clip-web",
+            "digest": "sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946",
+            "repository": "ragrats1403/clipforge",
+            "reviewer": "ragrats1403",
+            "reviewedAt": "2026-10-24T19:10:17Z",
+            "settingsEvidenceRef": "https://github.com/users/ragrats1403/packages/container/clipforge%2Fclip-web/settings",
+            "digestEvidenceRef": "https://github.com/ragrats1403/clipforge/actions/runs/40123846920/artifacts/12572062892",
+            "decision": "APPROVED",
+            "repositoryLinked": true,
+            "privateVisibilityConfirmed": true,
+            "inheritedAccessInspected": true,
+            "inheritedAccessEnabled": true,
+            "actionsAccessInspected": true,
+            "actionsRepository": "ragrats1403/clipforge",
+            "actionsRole": "admin"
+          }
+        },
+        "acceptanceStatus": "RELEASE_VERIFIED"
+      },
+      "tag": "7d39f98d19874dc97a133ab2e5c0190950d74e04",
+      "taggedReference": "ghcr.io/ragrats1403/clipforge/clip-web:7d39f98d19874dc97a133ab2e5c0190950d74e04",
+      "immutableReference": "ghcr.io/ragrats1403/clipforge/clip-web@sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946",
+      "packageSettingsUrl": "https://github.com/users/ragrats1403/packages/container/clipforge%2Fclip-web/settings"
+    },
+    {
+      "schemaVersion": 1,
+      "image": "ghcr.io/ragrats1403/clipforge/clip-api",
+      "commit": "7d39f98d19874dc97a133ab2e5c0190950d74e04",
+      "digest": "sha256:6a993a1990f9845885b6c6da63c1768adc89a89d8c090fd2304971a6f094b6d6",
+      "platformDigest": "sha256:fc09c456e82bdb203084fceb6fb919167fa6905b1f44e11625e7b61faccfead4",
+      "platform": "linux/amd64",
+      "visibility": "private",
+      "restAssociation": {
+        "status": "API_ASSOCIATION_INCONCLUSIVE",
+        "propertyState": "absent",
+        "httpStatus": 200,
+        "packageName": "clipforge/clip-api"
+      },
+      "associationSnapshots": {
+        "before": {
+          "status": "API_ASSOCIATION_INCONCLUSIVE",
+          "propertyState": "absent",
+          "httpStatus": 200,
+          "packageName": "clipforge/clip-api"
+        },
+        "after": {
+          "status": "API_ASSOCIATION_INCONCLUSIVE",
+          "propertyState": "absent",
+          "httpStatus": 200,
+          "packageName": "clipforge/clip-api"
+        }
+      },
+      "repository": "ragrats1403/clipforge",
+      "authenticatedDigestPull": true,
+      "manifestIntegrityVerified": true,
+      "sourceIdentityVerified": true,
+      "compressedLayers": [
+        {
+          "digest": "sha256:abe1fea375429ba91b23776f15f53da4ed790fa2b779b40d20f21e69bd66de5a",
+          "bytes": 28228321
+        },
+        {
+          "digest": "sha256:8f7cbdf3aa6bb5e2b87dd7f1c5425c4cee536649db261f1f65cdd0e829ace74c",
+          "bytes": 3306
+        },
+        {
+          "digest": "sha256:5c9fd4d046e58e765613f4b5a3da3509865ea6fa4613b35f8d01440d587d28e5",
+          "bytes": 51783182
+        },
+        {
+          "digest": "sha256:65ff6cea708f479e6d3891d83940a676110fe57d5e15929511537df36b1cc1d5",
+          "bytes": 1712601
+        },
+        {
+          "digest": "sha256:42ed47a5fd44a0c08d408b2b23cbec2c41e88b3592b57866106964f06d60dd44",
+          "bytes": 444
+        },
+        {
+          "digest": "sha256:faa6a99bfc158a633dc77ff0560d9c599d44f5d05b396485bb01469d9bf9248d",
+          "bytes": 93
+        },
+        {
+          "digest": "sha256:283cead516b9d67c2dcbb97dea1a803c71a57f8da63d2c182609b34b837aca70",
+          "bytes": 3532936
+        },
+        {
+          "digest": "sha256:f3c4a35bdebc37ce3fb639cc08c10b03db0329344e27b07532645de252d5ff34",
+          "bytes": 232301556
+        }
+      ],
+      "compressedLayerBytes": 317562439,
+      "registryReferencedBytes": 321700807,
+      "localUnpackedBytes": 980989392,
+      "sizeAccounting": "Unique runnable compressed layers; registry referenced bytes additionally include config/manifests/attestations. Not billed account storage or deduplication across packages.",
+      "release": {
+        "publicationStatus": "PUBLISHED",
+        "automatedChecks": "AUTOMATED_CHECKS_PASSED",
+        "restAssociation": {
+          "status": "API_ASSOCIATION_INCONCLUSIVE",
+          "propertyState": "absent",
+          "httpStatus": 200,
+          "packageName": "clipforge/clip-api"
+        },
+        "manualAssociation": {
+          "status": "MANUAL_ASSOCIATION_VERIFIED",
+          "evidence": {
+            "packageName": "clipforge/clip-api",
+            "digest": "sha256:6a993a1990f9845885b6c6da63c1768adc89a89d8c090fd2304971a6f094b6d6",
+            "repository": "ragrats1403/clipforge",
+            "reviewer": "ragrats1403",
+            "reviewedAt": "2026-10-24T19:13:54Z",
+            "settingsEvidenceRef": "https://github.com/users/ragrats1403/packages/container/clipforge%2Fclip-api/settings",
+            "digestEvidenceRef": "https://github.com/ragrats1403/clipforge/actions/runs/40123846920/artifacts/12572548068",
+            "decision": "APPROVED",
+            "repositoryLinked": true,
+            "privateVisibilityConfirmed": true,
+            "inheritedAccessInspected": true,
+            "inheritedAccessEnabled": true,
+            "actionsAccessInspected": true,
+            "actionsRepository": "ragrats1403/clipforge",
+            "actionsRole": "admin"
+          }
+        },
+        "acceptanceStatus": "RELEASE_VERIFIED"
+      },
+      "tag": "7d39f98d19874dc97a133ab2e5c0190950d74e04",
+      "taggedReference": "ghcr.io/ragrats1403/clipforge/clip-api:7d39f98d19874dc97a133ab2e5c0190950d74e04",
+      "immutableReference": "ghcr.io/ragrats1403/clipforge/clip-api@sha256:6a993a1990f9845885b6c6da63c1768adc89a89d8c090fd2304971a6f094b6d6",
+      "packageSettingsUrl": "https://github.com/users/ragrats1403/packages/container/clipforge%2Fclip-api/settings"
+    },
+    {
+      "schemaVersion": 1,
+      "image": "ghcr.io/ragrats1403/clipforge/clip-worker",
+      "commit": "7d39f98d19874dc97a133ab2e5c0190950d74e04",
+      "digest": "sha256:c92c98595d69312c8fbd360fb7fc28d504b83ac1dd7a8aa89d29c9440e131931",
+      "platformDigest": "sha256:719962fa16184507ff422aa599158fa93120e9fdee206c3547628c1720e69798",
+      "platform": "linux/amd64",
+      "visibility": "private",
+      "restAssociation": {
+        "status": "API_ASSOCIATION_INCONCLUSIVE",
+        "propertyState": "absent",
+        "httpStatus": 200,
+        "packageName": "clipforge/clip-worker"
+      },
+      "associationSnapshots": {
+        "before": {
+          "status": "API_ASSOCIATION_INCONCLUSIVE",
+          "propertyState": "absent",
+          "httpStatus": 200,
+          "packageName": "clipforge/clip-worker"
+        },
+        "after": {
+          "status": "API_ASSOCIATION_INCONCLUSIVE",
+          "propertyState": "absent",
+          "httpStatus": 200,
+          "packageName": "clipforge/clip-worker"
+        }
+      },
+      "repository": "ragrats1403/clipforge",
+      "authenticatedDigestPull": true,
+      "manifestIntegrityVerified": true,
+      "sourceIdentityVerified": true,
+      "compressedLayers": [
+        {
+          "digest": "sha256:abe1fea375429ba91b23776f15f53da4ed790fa2b779b40d20f21e69bd66de5a",
+          "bytes": 28228321
+        },
+        {
+          "digest": "sha256:8f7cbdf3aa6bb5e2b87dd7f1c5425c4cee536649db261f1f65cdd0e829ace74c",
+          "bytes": 3306
+        },
+        {
+          "digest": "sha256:5c9fd4d046e58e765613f4b5a3da3509865ea6fa4613b35f8d01440d587d28e5",
+          "bytes": 51783182
+        },
+        {
+          "digest": "sha256:65ff6cea708f479e6d3891d83940a676110fe57d5e15929511537df36b1cc1d5",
+          "bytes": 1712601
+        },
+        {
+          "digest": "sha256:42ed47a5fd44a0c08d408b2b23cbec2c41e88b3592b57866106964f06d60dd44",
+          "bytes": 444
+        },
+        {
+          "digest": "sha256:ba4b83a2e8bc1e7351cdb64696818761315227201ff3d2f58c102d5e78bf3166",
+          "bytes": 92
+        },
+        {
+          "digest": "sha256:40f980e2c929f087f58130628da79783744ef23a9fcc18b824cd11deac7f8ec9",
+          "bytes": 175654903
+        },
+        {
+          "digest": "sha256:aac5d596162d904497b3fab93d44cd2f6cec27f93c000262e2ab2f8a1f1b7a84",
+          "bytes": 219277423
+        },
+        {
+          "digest": "sha256:a82c2384228625ca42501650abad4278f6700693fc293b29024f4a7a562e70d6",
+          "bytes": 409
+        },
+        {
+          "digest": "sha256:c51a07c60b96d6d47b894ebe27a0506b2fbf214bd6b106e719f04bc5f376db0a",
+          "bytes": 408
+        }
+      ],
+      "compressedLayerBytes": 476661089,
+      "registryReferencedBytes": 481899460,
+      "localUnpackedBytes": 1373422803,
+      "sizeAccounting": "Unique runnable compressed layers; registry referenced bytes additionally include config/manifests/attestations. Not billed account storage or deduplication across packages.",
+      "release": {
+        "publicationStatus": "PUBLISHED",
+        "automatedChecks": "AUTOMATED_CHECKS_PASSED",
+        "restAssociation": {
+          "status": "API_ASSOCIATION_INCONCLUSIVE",
+          "propertyState": "absent",
+          "httpStatus": 200,
+          "packageName": "clipforge/clip-worker"
+        },
+        "manualAssociation": {
+          "status": "MANUAL_ASSOCIATION_VERIFIED",
+          "evidence": {
+            "packageName": "clipforge/clip-worker",
+            "digest": "sha256:c92c98595d69312c8fbd360fb7fc28d504b83ac1dd7a8aa89d29c9440e131931",
+            "repository": "ragrats1403/clipforge",
+            "reviewer": "ragrats1403",
+            "reviewedAt": "2026-10-24T19:18:13Z",
+            "settingsEvidenceRef": "https://github.com/users/ragrats1403/packages/container/clipforge%2Fclip-worker/settings",
+            "digestEvidenceRef": "https://github.com/ragrats1403/clipforge/actions/runs/40123846920/artifacts/12572615613",
+            "decision": "APPROVED",
+            "repositoryLinked": true,
+            "privateVisibilityConfirmed": true,
+            "inheritedAccessInspected": true,
+            "inheritedAccessEnabled": true,
+            "actionsAccessInspected": true,
+            "actionsRepository": "ragrats1403/clipforge",
+            "actionsRole": "admin"
+          }
+        },
+        "acceptanceStatus": "RELEASE_VERIFIED"
+      },
+      "tag": "7d39f98d19874dc97a133ab2e5c0190950d74e04",
+      "taggedReference": "ghcr.io/ragrats1403/clipforge/clip-worker:7d39f98d19874dc97a133ab2e5c0190950d74e04",
+      "immutableReference": "ghcr.io/ragrats1403/clipforge/clip-worker@sha256:c92c98595d69312c8fbd360fb7fc28d504b83ac1dd7a8aa89d29c9440e131931",
+      "packageSettingsUrl": "https://github.com/users/ragrats1403/packages/container/clipforge%2Fclip-worker/settings"
+    },
+    {
+      "schemaVersion": 1,
+      "image": "ghcr.io/ragrats1403/clipforge/clip-migrate",
+      "commit": "7d39f98d19874dc97a133ab2e5c0190950d74e04",
+      "digest": "sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2",
+      "platformDigest": "sha256:1d9b1ce0e74a2a793e270903250468ac2f262d9c562f8f0f361a1187c63e3149",
+      "platform": "linux/amd64",
+      "visibility": "private",
+      "restAssociation": {
+        "status": "API_ASSOCIATION_INCONCLUSIVE",
+        "propertyState": "absent",
+        "httpStatus": 200,
+        "packageName": "clipforge/clip-migrate"
+      },
+      "associationSnapshots": {
+        "before": {
+          "status": "API_ASSOCIATION_INCONCLUSIVE",
+          "propertyState": "absent",
+          "httpStatus": 200,
+          "packageName": "clipforge/clip-migrate"
+        },
+        "after": {
+          "status": "API_ASSOCIATION_INCONCLUSIVE",
+          "propertyState": "absent",
+          "httpStatus": 200,
+          "packageName": "clipforge/clip-migrate"
+        }
+      },
+      "repository": "ragrats1403/clipforge",
+      "authenticatedDigestPull": true,
+      "manifestIntegrityVerified": true,
+      "sourceIdentityVerified": true,
+      "compressedLayers": [
+        {
+          "digest": "sha256:abe1fea375429ba91b23776f15f53da4ed790fa2b779b40d20f21e69bd66de5a",
+          "bytes": 28228321
+        },
+        {
+          "digest": "sha256:8f7cbdf3aa6bb5e2b87dd7f1c5425c4cee536649db261f1f65cdd0e829ace74c",
+          "bytes": 3306
+        },
+        {
+          "digest": "sha256:5c9fd4d046e58e765613f4b5a3da3509865ea6fa4613b35f8d01440d587d28e5",
+          "bytes": 51783182
+        },
+        {
+          "digest": "sha256:65ff6cea708f479e6d3891d83940a676110fe57d5e15929511537df36b1cc1d5",
+          "bytes": 1712601
+        },
+        {
+          "digest": "sha256:42ed47a5fd44a0c08d408b2b23cbec2c41e88b3592b57866106964f06d60dd44",
+          "bytes": 444
+        },
+        {
+          "digest": "sha256:eb85ee6e3417ccfd16afe2ccbf70c8f014da2f42752d32d61f1db7eaaa217ec1",
+          "bytes": 93
+        },
+        {
+          "digest": "sha256:a6ea1d195e79414036fb75670e785a5de5cab3e4562d5fed6e56cb64b13a5a01",
+          "bytes": 3589687
+        },
+        {
+          "digest": "sha256:0fd21fb157e796ae67ec4ba6c2c99100459b37658ce19ba75d0f587989e84d90",
+          "bytes": 98388928
+        }
+      ],
+      "compressedLayerBytes": 183706562,
+      "registryReferencedBytes": 186946421,
+      "localUnpackedBytes": 579937022,
+      "sizeAccounting": "Unique runnable compressed layers; registry referenced bytes additionally include config/manifests/attestations. Not billed account storage or deduplication across packages.",
+      "release": {
+        "publicationStatus": "PUBLISHED",
+        "automatedChecks": "AUTOMATED_CHECKS_PASSED",
+        "restAssociation": {
+          "status": "API_ASSOCIATION_INCONCLUSIVE",
+          "propertyState": "absent",
+          "httpStatus": 200,
+          "packageName": "clipforge/clip-migrate"
+        },
+        "manualAssociation": {
+          "status": "MANUAL_ASSOCIATION_VERIFIED",
+          "evidence": {
+            "packageName": "clipforge/clip-migrate",
+            "digest": "sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2",
+            "repository": "ragrats1403/clipforge",
+            "reviewer": "ragrats1403",
+            "reviewedAt": "2026-10-24T19:21:28Z",
+            "settingsEvidenceRef": "https://github.com/users/ragrats1403/packages/container/clipforge%2Fclip-migrate/settings",
+            "digestEvidenceRef": "https://github.com/ragrats1403/clipforge/actions/runs/40123846920/artifacts/12572399326",
+            "decision": "APPROVED",
+            "repositoryLinked": true,
+            "privateVisibilityConfirmed": true,
+            "inheritedAccessInspected": true,
+            "inheritedAccessEnabled": true,
+            "actionsAccessInspected": true,
+            "actionsRepository": "ragrats1403/clipforge",
+            "actionsRole": "admin"
+          }
+        },
+        "acceptanceStatus": "RELEASE_VERIFIED"
+      },
+      "tag": "7d39f98d19874dc97a133ab2e5c0190950d74e04",
+      "taggedReference": "ghcr.io/ragrats1403/clipforge/clip-migrate:7d39f98d19874dc97a133ab2e5c0190950d74e04",
+      "immutableReference": "ghcr.io/ragrats1403/clipforge/clip-migrate@sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2",
+      "packageSettingsUrl": "https://github.com/users/ragrats1403/packages/container/clipforge%2Fclip-migrate/settings"
+    }
+  ],
+  "acceptanceStatus": "RELEASE_VERIFIED",
+  "workflowRunUrl": "https://github.com/ragrats1403/clipforge/actions/runs/40123846920",
+  "reviewMethod": "Browser-assisted inspection of actual package settings in the authorized owner session; not inferred from OCI labels or missing REST data. No package permissions were modified.",
+  "generatedAt": "2026-10-24T19:21:40.353Z"
+}
