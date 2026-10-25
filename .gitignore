@@ -71,3 +71,5 @@ oracle-provision*.tar.gz
 oracle-ai-staging
 oracle-ai-staging.pub
 backups/billing-integrity/
+gha-creds-*.json
+artifact-registry-transfer.json
