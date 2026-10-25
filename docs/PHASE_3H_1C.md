@@ -1,5 +1,198 @@
 # Phase 3H.1C — Private GHCR publication preflight
 
+## Second controlled publication — four-image release verified, 2026-10-25
+
+Exactly one authorized `docker-publish.yml` dispatch (`image=all`, `main`) ran at
+approved source `7d39f98d19874dc97a133ab2e5c0190950d74e04`:
+[run 40123846920](https://github.com/ragrats1403/clipforge/actions/runs/40123846920).
+Total elapsed **13m 51s**, 19:07:27–19:21:18 UTC October 24
+(03:07:27–03:21:18 Asia/Shanghai October 25). No rerun or additional dispatch.
+
+### Preflight and boundaries
+
+GitHub REST confirmed the intended repository is Private, remote main equals the
+approved SHA, the approved actor is `ragrats1403` / `91531302`, and CI run
+40122940828 passed for that exact SHA. Repository variables were verified:
+`GHCR_PUBLISH_ENABLED=true`, `GHCR_PRIVATE_CONFIRMED=true`,
+`GHCR_PUBLISH_ACTOR_IDS=91531302`. Default workflow token permissions remain read;
+the gate has contents/actions read and publishing has contents read/packages
+write, using the temporary job `GITHUB_TOKEN`, not a new PAT.
+
+Fresh authenticated browser inspection of account Budgets confirmed Actions and
+Packages both **$0.00 / $0.00, Usage blocked**, included-usage alerts On. No budget
+setting changed. The approved manual-only workflow retains actor/repository/main
+and exact-green-CI gates, serial four-image matrix, SHA overwrite refusal,
+linux/amd64, seven-day evidence artifacts, strict pre/post package privacy and
+digest/source checks. It invokes no cloud/deployment workflow. Docker context
+excludes actual environment files, local audit directories, models, backups,
+test artifacts and build outputs. Runtime images use the existing Dockerfiles.
+Existing uncommitted CI documentation was preserved. No source commit or push.
+
+### Actual publication and automated evidence
+
+All four build/push, temporary-token authenticated digest-pull, manifest-integrity,
+source-identity and private-package checks **PASS**. Every image is linux/amd64,
+with the exact full source SHA above as its only new tag; no `latest` tag was
+introduced. OCI index digests are canonical; runnable child manifests are below.
+
+| Component | OCI index digest | Linux AMD64 child digest | Job duration |
+|---|---|---|---|
+| Web | `sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946` | `sha256:59010cff850164da1cb7df2973060138a9585965aa7ade8c3efc7bf8ff56a04f` | 2m 03s |
+| API | `sha256:6a993a1990f9845885b6c6da63c1768adc89a89d8c090fd2304971a6f094b6d6` | `sha256:fc09c456e82bdb203084fceb6fb919167fa6905b1f44e11625e7b61faccfead4` | 4m 10s |
+| Worker | `sha256:c92c98595d69312c8fbd360fb7fc28d504b83ac1dd7a8aa89d29c9440e131931` | `sha256:719962fa16184507ff422aa599158fa93120e9fdee206c3547628c1720e69798` | 4m 19s |
+| Migrate | `sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2` | `sha256:1d9b1ce0e74a2a793e270903250468ac2f262d9c562f8f0f361a1187c63e3149` | 3m 00s |
+
+Every destination is `ghcr.io/ragrats1403/clipforge/clip-<component>`.
+Package settings URLs are
+`https://github.com/users/ragrats1403/packages/container/clipforge%2Fclip-<component>/settings`.
+No application container was run or deployed and no database migration applied.
+Linux AMD64 availability is verified; target-host runtime acceptance is not claimed.
+
+| Component | Unique compressed layer bytes | Registry referenced bytes | Local unpacked bytes | Pull | Private |
+|---|---:|---:|---:|---|---|
+| Web | 96,823,344 | 99,684,870 | 288,091,343 | PASS | PASS |
+| API | 317,562,439 | 321,700,807 | 980,989,392 | PASS | PASS |
+| Worker | 476,661,089 | 481,899,460 | 1,373,422,803 | PASS | PASS |
+| Migrate | 183,706,562 | 186,946,421 | 579,937,022 | PASS | PASS |
+
+Sizes come from actual registry manifest descriptor metadata and Docker inspect
+on the authenticated hosted runner. Registry referenced bytes additionally include
+config/manifests/attestations; neither column represents billed account storage,
+cross-package deduplication, network transfer, or unpacked size. Each layer's
+digest and compressed byte count is preserved in the final manifest.
+
+### REST versus actual package-settings review
+
+For **each** package, temporary-token REST returned HTTP 200 and the intended
+package identity/private visibility; `repository` was **absent** before and after
+the pull. All four remain `API_ASSOCIATION_INCONCLUSIVE`, not a mismatch or an
+automatic association PASS.
+
+After each publication, actual authenticated GitHub Packages settings were
+inspected in the owner's browser session. All four showed: owner ragrats1403,
+private visibility, repository source linked to ragrats1403/clipforge, Actions
+access for clipforge with Admin role, and the inherited-access checkbox enabled.
+No access, visibility or inheritance setting was edited. This was browser-assisted
+review authorized by the user, not an inference from OCI labels or a claim that
+the user personally performed each click. The review identity records the
+authenticated owner account; evidence refs identify the actual settings pages
+and exact-digest artifacts.
+
+| Component | Artifact ID | Review recorded (UTC Oct 24) | Manual association |
+|---|---:|---|---|
+| Web | 12572062892 | 19:10:17 | VERIFIED for exact digest above |
+| API | 12572548068 | 19:13:54 | VERIFIED for exact digest above |
+| Worker | 12572615613 | 19:18:13 | VERIFIED for exact digest above |
+| Migrate | 12572399326 | 19:21:28 | VERIFIED for exact digest above |
+
+Artifacts are available at the run URL plus `/artifacts/<ID>` and retained by
+GitHub for seven days. Local copies preserve the evidence after expiry. The owner
+package inventory page showed exactly four packages, all Private, with intended
+names and repository linkage. A separate local package-inventory REST request
+returned 403 with the existing Git credential; no credential scope was expanded
+and no PAT created. Browser inventory/settings and the runner's successful
+temporary-token package checks supply the actual evidence instead.
+
+### Workflow result versus final release acceptance
+
+The **GitHub workflow conclusion is Failure**, not green. All four publish jobs
+passed build/push/verification/artifact upload, then exited 1 only at
+`Require final per-image release acceptance` with `ASSOCIATION_REVIEW_PENDING`:
+no post-run manual review record existed inside those jobs. This is the expected
+fail-closed gate, not a failed push/pull/privacy/digest check. Logs for all four
+jobs confirm that reason. Nothing was rerun or weakened to change the result.
+
+After the genuine settings inspections, the existing `assembleReleaseManifest`
+implementation was reused unchanged against all four saved runner artifacts and
+their exact-digest review records. It returned **RELEASE_VERIFIED**, exit 0, for
+each image and the complete release. Status progression is explicitly retained:
+`PUBLISHED` → `AUTOMATED_CHECKS_PASSED` → `ASSOCIATION_REVIEW_PENDING` in hosted
+artifacts → `RELEASE_VERIFIED` in the post-review local manifest. This does not
+retroactively change the red workflow conclusion or establish deployment readiness.
+
+Final machine-readable manifest:
+`.deploy-test-git-audit/release-second/release-manifest.json` (ignored, local).
+It contains source SHA, full image/tag/digest references, runnable child digests,
+architecture, layer sizes, unpacked sizes, authenticated pull/privacy/integrity
+outcomes, separate REST/manual association evidence, timestamps and final status.
+Raw `release-{web,api,worker,migrate}.json`, `manual-reviews.json` and downloaded
+artifact ZIPs are retained in the ignored local audit directory. Review records
+were added only after inspecting each real package, never prepopulated.
+
+Final manifest SHA-256 (file checksum, not an image digest):
+`b283c358f6c5f2622cb06d9a05c39746194d04cb4a5de7c506c967fb5c716bb2`.
+Documentation whitespace check and Gitleaks scan passed. The manifest scan
+reported one `generic-api-key` finding at its API tagged-reference line (218):
+the API registry image name joined by a colon to the approved full Git SHA.
+Manual inspection confirms this is the approved immutable Git SHA tag, not a
+credential. The raw scanner finding is retained as a documented false positive;
+no scanner rule or allowlist was weakened and no clean raw manifest scan is
+claimed. Its redacted report is `.deploy-test-git-audit/manifest-scan-redacted.json`.
+
+**GHCR publication: PASS. Image verification: PASS. Repository/package security:
+PASS for observed checks. Post-review four-image release: RELEASE_VERIFIED.
+Cloud deployment: DISABLED / NOT PERFORMED.** Hosted publish workflow remains
+Failure for the explicit manual gate; integrating a post-review handoff is future
+workflow work, not changed or authorized here. The Web build logged a Prisma
+OpenSSL-detection warning; its build and verifier succeeded. No application-runtime
+or migration execution is claimed by these registry-only checks.
+
+Only tracked modification in this task: this documentation (including preserved
+prior local edits). Ignored local additions: `publish-second.mjs`,
+`assemble-second.mjs`, dispatch receipt, four artifact ZIPs, four raw image JSON
+records, manual reviews and generated final manifest. No additional commits,
+pushes, publications, cloud resources, Stripe actions, MFA changes, canonical data
+changes or staging volume changes occurred.
+
+## Approved MFA test-fix push — remote standard CI PASS, 2026-10-25
+
+Approved commit `7d39f98d19874dc97a133ab2e5c0190950d74e04` was pushed normally
+to `origin/main` (`be66a00..7d39f98`). Before pushing, verified local `main`,
+clean working tree, intended HTTPS remote, and exactly two committed paths:
+`tests/integration/security-concurrency.test.ts` and this document. GitHub REST
+confirmed `ragrats1403/clipforge` remains Private; post-push Git and REST checks
+confirmed remote `main` matches the approved full SHA. No history rewrite or
+additional source commit occurred.
+
+[Standard CI](https://github.com/ragrats1403/clipforge/actions/runs/40122940828)
+completed **SUCCESS** for that exact SHA. Total elapsed time: **4m 07s**
+(created 18:55:36 UTC, completed/updated 18:59:43 UTC on October 24;
+02:55:36–02:59:43 Asia/Shanghai on October 25). The
+[validate job](https://github.com/ragrats1403/clipforge/actions/runs/40122940828/job/120958220187)
+took **4m 04s**. Evidence was read from the completed GitHub job steps and log,
+not inferred from earlier local runs.
+
+| Hosted check | Actual result |
+|---|---|
+| Prisma generation / schema validation | PASS; validation confirms schema valid |
+| TypeScript (`pnpm typecheck`) | PASS, 19s |
+| ESLint (`pnpm lint`) | PASS, 4s |
+| Entire unit suite (`pnpm test`) | 373 passed, 0 failed/skipped; 37 files; Vitest 8.42s |
+| GHCR release-policy regression | 44 passed, 86ms; included in unit total |
+| Full isolated integration suite | 168 passed, 0 failed, 10 intentional provider skips; 29 passed / 4 skipped files; Vitest 100.70s, step 1m 43s |
+| Entire MFA concurrency file | 22 passed, 1407ms; included in integration total |
+| Unhandled promise rejections / suite errors | None reported; integration process completed successfully |
+| Production builds (`pnpm build`) | PASS, 32s; Web, API, jobs worker and shared packages all completed |
+| Job-owned dependency cleanup | PASS |
+
+The 10 provider-opt-in skips match the established baseline. No unexpected skips
+or test-suite failures were reported. Deterministic integration tests were not
+filtered. The former revoked-challenge rejection-observer failure did not recur.
+
+**Standard CI and MFA test fix: PASS. Ready for a separately authorized GHCR
+publication attempt from this verified revision.** This is not a GHCR publication
+or release-verification PASS: actual image builds/pushes, immutable digest pulls,
+privacy, sizes and repository-association evidence remain subject to the existing
+fail-closed release policy and separate authorization. No association approval
+record was created.
+
+This receipt is a local-only, uncommitted documentation update. No publishing or
+GHCR diagnostic workflow was dispatched; no images, package settings, cloud
+resources, Stripe resources, MFA runtime behavior, canonical databases or staging
+volumes were changed. Only the approved commit was pushed. The ignored local
+helper `.deploy-test-git-audit/mfa-push-ci.mjs` used existing Git credentials in
+memory for sanitized read-only GitHub API evidence; no PAT was created or logged.
+
 ## MFA concurrency rejection-observer correction — local verification, 2026-10-23
 
 This follow-up supersedes the proposed-only fix in the historical CI failure
