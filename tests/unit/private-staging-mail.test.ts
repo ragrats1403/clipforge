@@ -1,0 +1,23 @@
+import {describe,expect,it,vi} from 'vitest';
+import {randomBytes} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {loadConfig} from '@clip/config';
+import {createRequire} from 'node:module';
+const nodemailer=createRequire(new URL('../../workers/jobs/package.json',import.meta.url))('nodemailer');
+import {SmtpEmailProvider} from '../../workers/jobs/src/email-services.js';
+const sendMail=vi.fn().mockResolvedValue({});
+vi.spyOn(nodemailer,'createTransport').mockReturnValue({sendMail});
+const production={NODE_ENV:'production',DATABASE_URL:'postgresql://fixture:fixture@postgres:5432/clip_google_staging',REDIS_URL:'redis://redis:6379',S3_ENDPOINT:'http://minio:9000',S3_REGION:'x',S3_BUCKET:'bucket',S3_ACCESS_KEY_ID:'fixture',S3_SECRET_ACCESS_KEY:'fixture',WEB_ORIGIN:'https://staging.example.test',APP_PUBLIC_URL:'https://staging.example.test',AUTH_MODE:'session',DEV_AUTH_ENABLED:'false',SESSION_COOKIE_SECURE:'true',TRANSCRIPTION_PROVIDER:'whisper-http',SEMANTIC_PROVIDER:'openai-compatible',EMAIL_PROVIDER:'smtp',SMTP_HOST:'smtp.example.test',ACTION_TOKEN_SIGNING_KEY:randomBytes(32).toString('hex'),MFA_ENCRYPTION_KEY:randomBytes(32).toString('base64'),METRICS_TOKEN:randomBytes(32).toString('hex')};
+const sink={...production,DEPLOYMENT_PROFILE:'private-staging-acceptance',PRIVATE_STAGING_MAIL_SINK:'true',QUEUE_NAMESPACE:'clip-google-staging',SMTP_HOST:'private-staging-mailpit',SMTP_PORT:'1025',SMTP_SECURE:'false',EMAIL_FROM:'acceptance@clipforge.invalid'};
+describe('explicit private staging SMTP boundary',()=>{
+ it('accepts the same shared configuration used at API and worker startup',()=>{expect(loadConfig(sink).PRIVATE_STAGING_MAIL_SINK).toBe(true);for(const path of ['apps/api/src/main.ts','workers/jobs/src/main.ts'])expect(readFileSync(path,'utf8')).toContain('loadConfig()');});
+ it('keeps ordinary production SMTP behavior unchanged',()=>{expect(loadConfig(production).EMAIL_PROVIDER).toBe('smtp');expect(()=>loadConfig({...production,SMTP_HOST:'mailpit'})).toThrow(/Mailpit/);expect(()=>loadConfig({...production,SMTP_HOST:sink.SMTP_HOST})).toThrow(/Mailpit/);});
+ it.each([
+ ['DEPLOYMENT_PROFILE',undefined],['DEPLOYMENT_PROFILE','public-staging'],['PRIVATE_STAGING_MAIL_SINK',undefined],['PRIVATE_STAGING_MAIL_SINK','false'],['PRIVATE_STAGING_MAIL_SINK','yes'],['SMTP_HOST','mailpit'],['SMTP_HOST','smtp.external.test'],['SMTP_PORT','465'],['SMTP_SECURE','true'],['SMTP_USER','fixture'],['SMTP_PASSWORD','fixture'],['EMAIL_PROVIDER','test-smtp'],['NODE_ENV','development'],['AUTH_MODE','dev'],['DEV_AUTH_ENABLED','true'],['SESSION_COOKIE_SECURE','false'],['QUEUE_NAMESPACE','production'],['DATABASE_URL','postgresql://fixture:fixture@postgres:5432/clip_platform'],['EMAIL_FROM','acceptance@example.com'],['APP_PUBLIC_URL','http://staging.example.test'],['STRIPE_SECRET_KEY','sk_live_fixture']
+ ])('fails closed for %s=%s',(key,value)=>{expect(()=>loadConfig({...sink,[key]:value})).toThrow();});
+ it('does not permit the opt-in on a standard/public deployment',()=>{expect(()=>loadConfig({...sink,DEPLOYMENT_PROFILE:'standard'})).toThrow();});
+ it('retains email/action-token and MFA key validation',()=>{expect(()=>loadConfig({...sink,ACTION_TOKEN_SIGNING_KEY:'development-only-account-action-key-change-me'})).toThrow();expect(()=>loadConfig({...sink,MFA_ENCRYPTION_KEY:'invalid'})).toThrow();});
+ it('delivers only disposable recipients through the real provider boundary',async()=>{sendMail.mockClear();const provider=new SmtpEmailProvider(loadConfig(sink));const message={from:sink.EMAIL_FROM,subject:'fixture',text:'fixture',html:'fixture'};await provider.send({...message,to:'account@acceptance.invalid'});expect(sendMail).toHaveBeenCalledTimes(1);for(const to of ['real@example.com','a@acceptance.invalid,real@example.com','Name <a@acceptance.invalid>'])await expect(provider.send({...message,to})).rejects.toThrow(/disposable/);expect(sendMail).toHaveBeenCalledTimes(1);});
+ it('does not restrict ordinary SMTP delivery',async()=>{const provider=new SmtpEmailProvider(loadConfig(production));await expect(provider.send({from:'system@example.test',to:'user@example.test',subject:'fixture',text:'fixture',html:'fixture'})).resolves.toBeUndefined();});
+ it('prepares an internal-only sink without public ports, relay or persisted mail',()=>{const text=readFileSync('infrastructure/compose.private-staging-mail.yml','utf8');expect(text).toContain('internal: true');expect(text.split('  private-staging-mailpit:')[1]).not.toMatch(/^\s+(ports|env_file|volumes):/m);expect(text).toContain('ports: !reset []');expect(text).toContain('MP_SMTP_RELAY_ALL: "false"');expect(text).toContain('networks: [private-mail]');expect(text).toMatch(/image: axllent\/mailpit:v1.27@sha256:[a-f0-9]{64}/);});
+});

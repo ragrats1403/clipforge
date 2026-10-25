@@ -1,0 +1,42 @@
+# LOCAL PREPARATION ONLY. Requires rebuilt API/worker; no deployment authorization.
+# Add after production and Google staging overlays; keep ingress private (IAP only).
+x-private-mail: &private-mail
+  DEPLOYMENT_PROFILE: private-staging-acceptance
+  PRIVATE_STAGING_MAIL_SINK: "true"
+  EMAIL_PROVIDER: smtp
+  EMAIL_FROM: acceptance@clipforge.invalid
+  SMTP_HOST: private-staging-mailpit
+  SMTP_PORT: "1025"
+  SMTP_SECURE: "false"
+  SMTP_USER: ""
+  SMTP_PASSWORD: ""
+services:
+  proxy:
+    ports: !reset []
+  api:
+    environment: *private-mail
+    networks: [default, private-mail]
+    depends_on:
+      private-staging-mailpit: {condition: service_healthy}
+  worker:
+    environment: *private-mail
+    networks: [default, private-mail]
+    depends_on:
+      private-staging-mailpit: {condition: service_healthy}
+  private-staging-mailpit:
+    image: axllent/mailpit:v1.27@sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68
+    networks: [private-mail]
+    # No env_file, ports, relay/forward config or host mounts. Ephemeral messages.
+    environment:
+      MP_MAX_MESSAGES: "200"
+      MP_SMTP_RELAY_CONFIG: ""
+      MP_SMTP_RELAY_HOST: ""
+      MP_SMTP_FORWARD_HOST: ""
+      MP_SMTP_RELAY_ALL: "false"
+      MP_SMTP_RELAY_MATCHING: ""
+      MP_SMTP_FORWARD_CONFIG: ""
+    healthcheck: {test: [CMD, /mailpit, readyz], interval: 5s, timeout: 3s, retries: 12}
+    mem_limit: 128m
+    restart: unless-stopped
+networks:
+  private-mail: {internal: true}

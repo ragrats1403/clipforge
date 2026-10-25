@@ -480,6 +480,9 @@ const schema = z
       .string()
       .min(32)
       .default("development-only-account-action-key-change-me"),
+    QUEUE_NAMESPACE: z.string().optional(),
+    DEPLOYMENT_PROFILE: z.enum(["standard", "private-staging-acceptance"]).default("standard"),
+    PRIVATE_STAGING_MAIL_SINK: bool.default(false),
     EMAIL_PROVIDER: z.enum(["test-smtp", "smtp"]).default("test-smtp"),
     EMAIL_FROM: z.string().email().default("no-reply@clip.local"),
     SMTP_HOST: z.string().min(1).default("127.0.0.1"),
@@ -732,6 +735,17 @@ const schema = z
         path: ["SESSION_COOKIE_SECURE"],
         message: "Production session cookies must be Secure",
       });
+    const privateMail = config.DEPLOYMENT_PROFILE === "private-staging-acceptance";
+    if (privateMail || config.PRIVATE_STAGING_MAIL_SINK) {
+      if (!privateMail || !config.PRIVATE_STAGING_MAIL_SINK || config.NODE_ENV !== "production" ||
+          config.AUTH_MODE !== "session" || config.DEV_AUTH_ENABLED || !config.SESSION_COOKIE_SECURE ||
+          config.EMAIL_PROVIDER !== "smtp" || config.SMTP_HOST !== "private-staging-mailpit" ||
+          config.SMTP_PORT !== 1025 || config.SMTP_SECURE || config.SMTP_USER || config.SMTP_PASSWORD ||
+          config.QUEUE_NAMESPACE !== "clip-google-staging" ||
+          new URL(config.DATABASE_URL).pathname !== "/clip_google_staging" ||
+          !config.APP_PUBLIC_URL.startsWith("https://") || !config.EMAIL_FROM.endsWith("@clipforge.invalid"))
+        context.addIssue({ code: "custom", path: ["PRIVATE_STAGING_MAIL_SINK"], message: "Invalid private staging mail sink authorization/configuration" });
+    }
     if (config.NODE_ENV === "production" && config.EMAIL_PROVIDER !== "smtp")
       context.addIssue({
         code: "custom",
@@ -740,7 +754,7 @@ const schema = z
       });
     if (
       config.NODE_ENV === "production" &&
-      /^(localhost|127\.0\.0\.1|mailpit)$/i.test(config.SMTP_HOST)
+      /^(localhost|127\.0\.0\.1|mailpit|private-staging-mailpit)$/i.test(config.SMTP_HOST) && !privateMail
     )
       context.addIssue({
         code: "custom",

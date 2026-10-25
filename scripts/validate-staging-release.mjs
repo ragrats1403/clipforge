@@ -1,5 +1,6 @@
 /* global process, console */
 // Offline validation ONLY: no Docker, cloud API, deployment, migration or secret output.
+import {loadConfig} from '../packages/config/src/index.ts';
 import {createHash} from 'node:crypto';
 import {Buffer} from 'node:buffer';
 import {readFile} from 'node:fs/promises';
@@ -38,10 +39,13 @@ export function parseStagingEnv(text) {
 }
 
 export function validateStagingEnvironment(e) {
+  // Reuse the application policy; the offline validator must not invent a bypass.
+  const privateMail=e.DEPLOYMENT_PROFILE==='private-staging-acceptance'||e.PRIVATE_STAGING_MAIL_SINK==='true';
+  if(e.DEPLOYMENT_PROFILE!==undefined||e.PRIVATE_STAGING_MAIL_SINK!==undefined)loadConfig(e);
   const fixed={COMPOSE_PROJECT_NAME:'clip-google-staging',POSTGRES_DB:'clip_google_staging',QUEUE_NAMESPACE:'clip-google-staging',
     S3_BUCKET:'clip-google-staging',NODE_ENV:'production',AUTH_MODE:'session',DEV_AUTH_ENABLED:'false',SESSION_COOKIE_SECURE:'true',
     WORKER_CONCURRENCY:'1',NEXT_PUBLIC_API_URL:'/api',TRUST_PROXY:'true',S3_ENDPOINT:'http://minio:9000',
-    REDIS_URL:'redis://redis:6379/0',EMAIL_PROVIDER:'smtp',SMTP_SECURE:'true',SMTP_PORT:'465',
+    REDIS_URL:'redis://redis:6379/0',EMAIL_PROVIDER:'smtp',SMTP_SECURE:privateMail?'false':'true',SMTP_PORT:privateMail?'1025':'465',
     TRANSCRIPTION_PROVIDER:'whisper-http',TRANSCRIPTION_ENDPOINT:'http://staging-whisper:8000/v1/audio/transcriptions',
     SEMANTIC_PROVIDER:'openai-compatible',SEMANTIC_ENDPOINT:'http://ollama:11434/v1/chat/completions',
     SEMANTIC_STRUCTURED_OUTPUT_MODE:'strict-json-schema',SEMANTIC_TIMEOUT_MS:'180000',SEMANTIC_REASONING_EFFORT:'none',SEMANTIC_MAX_OUTPUT_TOKENS:'1024',
@@ -54,7 +58,7 @@ export function validateStagingEnvironment(e) {
     e.WEB_ORIGIN!==publicUrl.origin||e.S3_PUBLIC_ENDPOINT!==publicUrl.origin)throw Error('Staging HTTPS origins must match');
   if(db.protocol!=='postgresql:'||db.hostname!=='postgres'||db.port!=='5432'||db.pathname!=='/clip_google_staging'||
     decodeURIComponent(db.username)!==e.POSTGRES_USER||decodeURIComponent(db.password)!==e.POSTGRES_PASSWORD)throw Error('Unsafe staging database identity');
-  for(const key of ['POSTGRES_PASSWORD','S3_ACCESS_KEY_ID','S3_SECRET_ACCESS_KEY','ACTION_TOKEN_SIGNING_KEY','MFA_ENCRYPTION_KEY','METRICS_TOKEN','SMTP_HOST','SMTP_USER','SMTP_PASSWORD']){
+  for(const key of ['POSTGRES_PASSWORD','S3_ACCESS_KEY_ID','S3_SECRET_ACCESS_KEY','ACTION_TOKEN_SIGNING_KEY','MFA_ENCRYPTION_KEY','METRICS_TOKEN',...(privateMail?[]:['SMTP_HOST','SMTP_USER','SMTP_PASSWORD'])]){
     if(!e[key]||/[<>]|inject|development-only|clip_dev_password|clip_dev_secret_key|\.invalid/i.test(e[key]))throw Error(`Unconfigured staging secret/setting: ${key}`);
   }
   if(!/^[A-Za-z0-9+/]{43}=$/.test(e.MFA_ENCRYPTION_KEY)||Buffer.from(e.MFA_ENCRYPTION_KEY,'base64').length!==32||

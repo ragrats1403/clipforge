@@ -9,8 +9,8 @@ export type EmailDeliveryEvent={event:'attempt'|'failure'|'retry'|'success';purp
 export interface EmailProvider{send(input:{to:string;from:string;subject:string;text:string;html:string}):Promise<void>;}
 export class SmtpEmailProvider implements EmailProvider{
  private readonly transport;
- constructor(config:AppConfig){this.transport=nodemailer.createTransport({host:config.SMTP_HOST,port:config.SMTP_PORT,secure:config.SMTP_SECURE,connectionTimeout:config.EMAIL_TIMEOUT_MS,greetingTimeout:config.EMAIL_TIMEOUT_MS,socketTimeout:config.EMAIL_TIMEOUT_MS,...(config.SMTP_USER&&config.SMTP_PASSWORD?{auth:{user:config.SMTP_USER,pass:config.SMTP_PASSWORD}}:{})});}
- async send(input:{to:string;from:string;subject:string;text:string;html:string}){await this.transport.sendMail(input);}
+ constructor(private readonly config:AppConfig){this.transport=nodemailer.createTransport({host:config.SMTP_HOST,port:config.SMTP_PORT,secure:config.SMTP_SECURE,connectionTimeout:config.EMAIL_TIMEOUT_MS,greetingTimeout:config.EMAIL_TIMEOUT_MS,socketTimeout:config.EMAIL_TIMEOUT_MS,...(config.SMTP_USER&&config.SMTP_PASSWORD?{auth:{user:config.SMTP_USER,pass:config.SMTP_PASSWORD}}:{})});}
+ async send(input:{to:string;from:string;subject:string;text:string;html:string}){if(this.config.PRIVATE_STAGING_MAIL_SINK && !/^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.invalid$/.test(input.to))throw new Error('Private staging sink accepts disposable .invalid recipients only');await this.transport.sendMail(input);}
 }
 export class EmailDeliveryProcessor{
  constructor(private readonly db:PrismaClient,private readonly provider:EmailProvider,private readonly config:AppConfig,private readonly observe?:(event:EmailDeliveryEvent)=>void){}

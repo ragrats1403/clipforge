@@ -34,3 +34,9 @@ describe('Google staging preparation (offline, no cloud operations)',()=>{
  it('preserves signature paths and blocks operational endpoints at public ingress',()=>{const caddy=read('infrastructure/Caddyfile.google-staging');expect(caddy).toContain('handle_path /api/*');expect(caddy).toContain('handle /{$S3_BUCKET}/*');expect(caddy).not.toContain('tls internal');expect(caddy).toContain('respond @private 404');});
  it('leaves deployment and benchmark jobs unconditionally disabled',()=>{for(const f of ['deploy-staging','benchmark-ai']){const text=read(`.github/workflows/${f}.yml`);expect(text).toContain('if: ${{ false }}');expect(text).toContain('permissions: {}');}});
 });
+
+ describe('private staging offline SMTP policy',()=>{
+ const mail={DEPLOYMENT_PROFILE:'private-staging-acceptance',PRIVATE_STAGING_MAIL_SINK:'true',SMTP_HOST:'private-staging-mailpit',SMTP_PORT:'1025',SMTP_SECURE:'false',SMTP_USER:'',SMTP_PASSWORD:'',EMAIL_FROM:'acceptance@clipforge.invalid'};
+ it('accepts the explicit sink through shared API/worker validation',()=>{expect(validateStagingEnvironment({...configured(),...mail}).status).toBe('CONFIGURATION_VALIDATED');});
+ it.each(['PRIVATE_STAGING_MAIL_SINK','DEPLOYMENT_PROFILE','SMTP_HOST','SMTP_PORT'])('rejects missing %s before offline acceptance',(key)=>{expect(()=>validateStagingEnvironment({...configured(),...mail,[key]:undefined})).toThrow();});
+ });
