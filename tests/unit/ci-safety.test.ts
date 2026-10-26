@@ -41,7 +41,9 @@ describe('CI deployment and database safety boundaries', () => {
     expect(publish).not.toMatch(/^ {2}(push|pull_request|workflow_run):/m);
     expect(publish).toContain("github.ref == 'refs/heads/main'");
     expect(publish).toContain('GHCR_PRIVATE_CONFIRMED');
-    expect(publish).toContain("r.head_sha===e.GITHUB_SHA&&r.conclusion==='success'");
+    expect(publish).toContain("r.head_sha===revision&&r.conclusion==='success'");
+    expect(publish).toContain('new Set([e.GITHUB_SHA,e.APPROVED_SOURCE_REVISION])');
+    expect(publish).toContain("['ahead','identical']");
   });
   it('uses no persistent CI volumes or canonical database and cleans only fresh runner-owned databases', () => {
     const compose = read('infrastructure/compose.ci.yml');

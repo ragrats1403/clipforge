@@ -6,6 +6,20 @@ on:
         description: Reviewed full workflow commit SHA (must match main)
         type: string
         required: true
+      release_lock_file:
+        description: Reviewed repository lock path (matching evidence file required)
+        type: string
+        required: true
+      approved_evidence_sha256:
+        description: Reviewed evidence checksum
+        type: string
+        required: true
+      image_selection:
+        description: Explicit transfer scope
+        type: choice
+        required: true
+        default: api-worker
+        options: [api-worker, all]
 permissions:
   contents: read
 concurrency:
@@ -22,6 +36,9 @@ jobs:
       id-token: write
     env:
       APPROVED_REVISION: ${{ inputs.approved_revision }}
+      RELEASE_LOCK_FILE: ${{ inputs.release_lock_file }}
+      APPROVED_EVIDENCE_SHA256: ${{ inputs.approved_evidence_sha256 }}
+      IMAGE_SELECTION: ${{ inputs.image_selection }}
       TRANSFER_ENABLED: ${{ vars.GAR_TRANSFER_ENABLED }}
     steps:
       - name: Refuse unapproved revision

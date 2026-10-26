@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { validateStagingRelease } from './validate-staging-release.mjs';
+import { validateStagingRelease } from './staging-release-lock.mjs';
 
 export const DESTINATION = 'us-central1-docker.pkg.dev/inspiring-tower-423517-i6/clipforge-staging-images';
 export const COMPONENTS = ['web', 'api', 'worker', 'migrate'];
@@ -16,7 +16,9 @@ export function assertContext(e) {
       !/^[a-f0-9]{40}$/.test(e.APPROVED_REVISION ?? '') || e.GITHUB_SHA !== e.APPROVED_REVISION ||
       e.TRANSFER_ENABLED !== 'true') throw Error('Approved manual main revision and enabled transfer required');
 }
-export function targets(lock, evidence) {
+export function targets(lock, evidence, selection = 'all') {
+  if(lock.schemaVersion===2)return selectiveTargets(lock,evidence,selection);
+  if(selection!=='all')throw Error('Historical release requires explicit all selection');
   validateStagingRelease(lock, evidence.toString('utf8'));
   if (lock.repository !== 'ragrats1403/clipforge' || lock.sourceCommit !== SOURCE_COMMIT ||
       lock.releaseAcceptance !== 'RELEASE_VERIFIED' || lock.platform !== 'linux/amd64' ||
@@ -27,6 +29,20 @@ export function targets(lock, evidence) {
     if (!new RegExp(`^ghcr\\.io/ragrats1403/clipforge/clip-${component}@sha256:[a-f0-9]{64}$`).test(source)) throw Error('Invalid locked source');
     return { component, source, digest: source.split('@')[1], destination: `${DESTINATION}/clip-${component}:${SOURCE_COMMIT}` };
   });
+}
+export function selectiveTargets(lock,evidence,selection) {
+  validateStagingRelease(lock,evidence.toString('utf8'));
+  if(selection!=='api-worker')throw Error('Mixed release transfer is limited to API and worker');
+  const baseline=JSON.parse(readFileSync('infrastructure/releases/staging-7d39f98.lock.json','utf8'));
+  for(const c of ['web','migrate'])if(lock.images[c]!==baseline.images[c] || lock.sourceCommits[c]!==baseline.sourceCommit)throw Error('Retained image/revision must match verified baseline');
+  return ['api','worker'].map(component=>({component,source:lock.images[component],sourceCommit:lock.sourceCommits[component],digest:lock.images[component].split('@')[1],destination:`${DESTINATION}/clip-${component}:${lock.sourceCommits[component]}`}));
+}
+export function transferFiles(e) {
+  const lock=e.RELEASE_LOCK_FILE??'infrastructure/releases/staging-7d39f98.lock.json';
+  if(!/^infrastructure\/releases\/[a-zA-Z0-9_-]+\.lock\.json$/.test(lock))throw Error('Reviewed repository release lock path required');
+  const evidence=lock.replace(/\.lock\.json$/,'.evidence.json');
+  if(e.RELEASE_LOCK_FILE && !/^[a-f0-9]{64}$/.test(e.APPROVED_EVIDENCE_SHA256??''))throw Error('Explicit reviewed evidence checksum required');
+  return {lock,evidence};
 }
 export function validateIndex(raw, digest) {
   if (`sha256:${createHash('sha256').update(raw).digest('hex')}` !== digest) throw Error('Exact OCI index digest mismatch');
@@ -44,8 +60,10 @@ function command(binary, args) {
 export function main(e = process.env, dependencies = {}) {
   assertContext(e);
   const run = dependencies.command ?? command;
-  const lock = JSON.parse(readFileSync('infrastructure/releases/staging-7d39f98.lock.json', 'utf8'));
-  const images = targets(lock, readFileSync('infrastructure/releases/staging-7d39f98.evidence.json'));
+  const read=dependencies.readFile??readFileSync, write=dependencies.writeFile??writeFileSync;
+  const files=transferFiles(e), lock=JSON.parse(read(files.lock,'utf8')), evidence=read(files.evidence);
+  if(e.APPROVED_EVIDENCE_SHA256 && createHash('sha256').update(evidence).digest('hex')!==e.APPROVED_EVIDENCE_SHA256)throw Error('Approved evidence checksum mismatch');
+  const images=targets(lock,evidence,e.IMAGE_SELECTION??'all');
   const inspect = ref => run('skopeo', ['inspect', '--authfile', e.REGISTRY_AUTH_FILE, '--raw', `docker://${ref}`]);
   // Check EVERY source before any upload. A 403/404 is a permission/availability blocker, never permission to rebuild.
   for (const row of images) {
@@ -53,14 +71,19 @@ export function main(e = process.env, dependencies = {}) {
     row.platformDigest = validateIndex(raw, row.digest);
     const config = JSON.parse(run('skopeo', ['inspect', '--authfile', e.REGISTRY_AUTH_FILE, '--config', `docker://${row.source.split('@')[0]}@${row.platformDigest}`]));
     if (config.architecture !== 'amd64' || config.os !== 'linux' ||
-        config.config?.Labels?.['org.opencontainers.image.revision'] !== SOURCE_COMMIT ||
+        config.config?.Labels?.['org.opencontainers.image.revision'] !== (row.sourceCommit??SOURCE_COMMIT) ||
         config.config?.Labels?.['org.opencontainers.image.source'] !== 'https://github.com/ragrats1403/clipforge') throw Error('Source image identity mismatch');
   }
   const existing = JSON.parse(run('gcloud', ['artifacts', 'docker', 'images', 'list', DESTINATION, '--include-tags', '--project=inspiring-tower-423517-i6', '--format=json']));
-  // First controlled handoff only. Existing contents require a separate reviewed resume plan.
-  if (!Array.isArray(existing) || existing.length) throw Error('Destination must be empty; refusing overwrite or unapproved resume');
-  const report = { schemaVersion: 1, sourceCommit: SOURCE_COMMIT, workflowCommit: e.GITHUB_SHA, status: 'INCOMPLETE', images: [] };
-  const save = () => writeFileSync('artifact-registry-transfer.json', JSON.stringify(report, null, 2));
+  // Historical first handoff remains empty-only. V2 checks each new tag; never overwrite.
+  if (!Array.isArray(existing))throw Error('Destination inventory unavailable');
+  if(lock.schemaVersion===1 && existing.length) throw Error('Destination must be empty; refusing overwrite or unapproved resume');
+  if(lock.schemaVersion===2)for(const row of images){
+    const tags=JSON.parse(run('gcloud',['artifacts','docker','tags','list',row.destination.split(':')[0],'--project=inspiring-tower-423517-i6','--format=json']));
+    if(!Array.isArray(tags)||tags.some(t=>typeof t.tag!=='string'||!t.tag||t.tag.split('/').pop().split(':').pop()===row.sourceCommit))throw Error('Destination tag exists; refusing overwrite or unapproved resume');
+  }
+  const report = { schemaVersion: 1, sourceCommit: lock.sourceCommit??null, releaseVersion:lock.releaseVersion??null, workflowCommit: e.GITHUB_SHA, status: 'INCOMPLETE', images: [] };
+  const save = () => write('artifact-registry-transfer.json', JSON.stringify(report, null, 2));
   save();
   try {
     for (const row of images) {
@@ -74,6 +97,6 @@ export function main(e = process.env, dependencies = {}) {
     }
     report.status = 'MIRROR_VERIFIED';
   } finally { save(); }
-  console.log('Four exact OCI indexes mirrored and independently verified');
+  console.log(`${images.length} exact OCI indexes mirrored and independently verified`);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

@@ -92,6 +92,26 @@ export function assembleReleaseManifest(sourceCommit, images, reviews = [], now 
     acceptanceStatus: records.every(r => r.release?.acceptanceStatus === 'RELEASE_VERIFIED') ? 'RELEASE_VERIFIED' : 'RELEASE_INCOMPLETE' };
 }
 
+// Version 2 separates assembled release identity from independently verified image revisions.
+// Every mixed-release image needs an explicit digest-bound operator review.
+export function assembleMixedReleaseManifest(releaseVersion, images, reviews = [], now = new Date()) {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(releaseVersion ?? '') || !Array.isArray(images) || !Array.isArray(reviews)) throw Error('Invalid mixed release inputs');
+  const allowed = COMPONENTS.map(c => `ghcr.io/${RELEASE_REPOSITORY}/clip-${c}`);
+  if (images.some(i => !allowed.includes(i.image) || !source(i.commit)) || new Set(images.map(i => i.image)).size !== images.length) throw Error('Wrong/duplicate mixed image or revision');
+  const keys = reviews.map(r => `${r.packageName}@${r.digest}`);
+  if (new Set(keys).size !== keys.length || reviews.some(r => !images.some(i => `${r.packageName}@${r.digest}` === `${i.image.replace('ghcr.io/ragrats1403/', '')}@${i.digest}`))) throw Error('Wrong/duplicate manual review target');
+  const records = allowed.map(image => {
+    const value = images.find(i => i.image === image);
+    if (!value) return {image, acceptanceStatus:'MISSING_EVIDENCE'};
+    const review = reviews.find(r => r.packageName === image.replace('ghcr.io/ragrats1403/', '') && r.digest === value.digest);
+    const release = assessImageRelease(value, review, now);
+    if (release.manualAssociation.status !== 'MANUAL_ASSOCIATION_VERIFIED' && release.acceptanceStatus === 'RELEASE_VERIFIED') release.acceptanceStatus = 'ASSOCIATION_REVIEW_PENDING';
+    return {...value, release};
+  });
+  return {releaseSchemaVersion:2, releaseVersion, repository:RELEASE_REPOSITORY, images:records,
+    acceptanceStatus:records.every(r => r.release?.acceptanceStatus === 'RELEASE_VERIFIED')?'RELEASE_VERIFIED':'RELEASE_INCOMPLETE'};
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const [command, value, directory = '.', reviewPath] = process.argv.slice(2);
@@ -100,14 +120,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       const result = assessImageRelease(image);
       console.log(`Image release acceptance: ${result.acceptanceStatus}`);
       if (result.acceptanceStatus !== 'RELEASE_VERIFIED') process.exitCode = 1;
-    } else if (command === 'assemble') {
+    } else if (command === 'assemble' || command === 'assemble-mixed') {
       const images = [];
       for (const component of COMPONENTS) {
         try { images.push(JSON.parse(await readFile(resolve(directory, `release-${component}.json`), 'utf8'))); }
         catch (error) { if (error.code !== 'ENOENT') throw error; }
       }
       const reviews = reviewPath ? JSON.parse(await readFile(reviewPath, 'utf8')) : [];
-      const result = assembleReleaseManifest(value, images, reviews);
+      const result = command==='assemble-mixed'?assembleMixedReleaseManifest(value,images,reviews):assembleReleaseManifest(value, images, reviews);
       await writeFile(resolve(directory, 'release-manifest.json'), `${JSON.stringify(result, null, 2)}\n`);
       console.log(`Four-image release acceptance: ${result.acceptanceStatus}`);
       if (result.acceptanceStatus !== 'RELEASE_VERIFIED') process.exitCode = 1;

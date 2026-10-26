@@ -132,7 +132,7 @@ export const verifyPublishedImage = (input, dependencies) => verifyImage(input, 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     requireCheck(process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && process.env.GITHUB_REF === 'refs/heads/main', 'Manual main dispatch required');
-    const result = await verifyPublishedImage({ repository: process.env.GITHUB_REPOSITORY, sha: process.env.GITHUB_SHA, component: process.env.COMPONENT, image: process.env.IMAGE, digest: process.env.DIGEST, token: process.env.GH_TOKEN, actor: process.env.GITHUB_ACTOR });
+    const result = await verifyPublishedImage({ repository: process.env.GITHUB_REPOSITORY, sha: process.env.IMAGE_SOURCE_REVISION ?? process.env.GITHUB_SHA, component: process.env.COMPONENT, image: process.env.IMAGE, digest: process.env.DIGEST, token: process.env.GH_TOKEN, actor: process.env.GITHUB_ACTOR });
     await writeFile(`release-${process.env.COMPONENT}.json`, `${JSON.stringify(result, null, 2)}\n`);
     await appendFile(process.env.GITHUB_STEP_SUMMARY, `${result.image}@${result.digest}: ${result.release.automatedChecks}; PRIVATE; authenticated digest pull PASS; association ${result.restAssociation.status}; release ${result.release.acceptanceStatus}; compressed layers ${result.compressedLayerBytes} bytes; registry referenced ${result.registryReferencedBytes} bytes; local unpacked ${result.localUnpackedBytes} bytes. A successful push is not release approval.\n`);
   } catch (error) {

@@ -212,6 +212,9 @@ describe('GHCR verification — mocked provider, never a real registry test', ()
     expect(workflow).toContain('packages: write'); expect(workflow).toContain('max-parallel: 1');
     expect(workflow).toContain('fail-fast: false');
     expect(workflow.indexOf('uses: actions/upload-artifact@')).toBeLessThan(workflow.indexOf('name: Require final per-image release acceptance'));
-    expect(workflow).toContain("supported=['web','api','worker','migrate']");
+    expect(workflow).toContain('images=publishingSelection(e)');
+    const selection=readFileSync('scripts/release-selection.mjs','utf8');
+    expect(selection).toContain("all:['web','api','worker','migrate']");
+    expect(selection).toContain("'api-worker':['api','worker']");
   });
 });
