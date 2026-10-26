@@ -18,3 +18,12 @@ condition = "AND"
 paths = ['''(?:^|/)tests/unit/(?:auth-security|account-actions)\.test\.ts$''']
 regexTarget = "secret"
 regexes = ['''^0123456789abcdef0123456789abcdef$''', '''^MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=$''']
+
+# The sourceCommits.api Git revision is provenance, not an API credential.
+[[allowlists]]
+description = "Reviewed API source Git SHA in the exact mixed-release lock"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(?:^|/)infrastructure/releases/private-mail-api-worker\.lock\.json$''']
+regexTarget = "secret"
+regexes = ['''^3e81a17ba3178cad4292e63253f6b6ed80786d52$''']

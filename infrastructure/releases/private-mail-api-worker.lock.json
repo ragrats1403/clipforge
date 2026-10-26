@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 2,
+  "releaseVersion": "private-mail-api-worker",
+  "repository": "ragrats1403/clipforge",
+  "platform": "linux/amd64",
+  "releaseAcceptance": "RELEASE_VERIFIED",
+  "deploymentAuthorized": false,
+  "evidenceFile": "infrastructure/releases/private-mail-api-worker.evidence.json",
+  "evidenceSha256": "90c73603932e51d5968e9a716f57441a29c25712739c6e5d556fa144fab261b4",
+  "publicationRun": "https://github.com/ragrats1403/clipforge/actions/runs/40295997051",
+  "workflowConclusion": "failure",
+  "workflowCommit": "1ac84b9f2a2ee191586404cf0ca636c1a83d3210",
+  "images": {
+    "web": "ghcr.io/ragrats1403/clipforge/clip-web@sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946",
+    "api": "ghcr.io/ragrats1403/clipforge/clip-api@sha256:5d0da5298047482243f40643ff4870e9285e7c90c0049eb1602cdbf013eaa80a",
+    "worker": "ghcr.io/ragrats1403/clipforge/clip-worker@sha256:f5a878316a9dfe35c486f2929722209c3ee7110a4184bbb61f0d2bfe38da2947",
+    "migrate": "ghcr.io/ragrats1403/clipforge/clip-migrate@sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2"
+  },
+  "sourceCommits": {
+    "web": "7d39f98d19874dc97a133ab2e5c0190950d74e04",
+    "api": "3e81a17ba3178cad4292e63253f6b6ed80786d52",
+    "worker": "3e81a17ba3178cad4292e63253f6b6ed80786d52",
+    "migrate": "7d39f98d19874dc97a133ab2e5c0190950d74e04"
+  },
+  "imageVerification": {
+    "web": {
+      "acceptanceStatus": "RELEASE_VERIFIED",
+      "platform": "linux/amd64",
+      "platformDigest": "sha256:59010cff850164da1cb7df2973060138a9585965aa7ade8c3efc7bf8ff56a04f",
+      "sourceIdentityVerified": true,
+      "visibility": "private",
+      "authenticatedDigestPull": true,
+      "manifestIntegrityVerified": true,
+      "manualAssociationStatus": "MANUAL_ASSOCIATION_VERIFIED"
+    },
+    "api": {
+      "acceptanceStatus": "RELEASE_VERIFIED",
+      "platform": "linux/amd64",
+      "platformDigest": "sha256:14e34a4f00b04c79b74faf9d5d2d33dc6aaf460b2bda31627431d6d7285d896f",
+      "sourceIdentityVerified": true,
+      "visibility": "private",
+      "authenticatedDigestPull": true,
+      "manifestIntegrityVerified": true,
+      "manualAssociationStatus": "MANUAL_ASSOCIATION_VERIFIED"
+    },
+    "worker": {
+      "acceptanceStatus": "RELEASE_VERIFIED",
+      "platform": "linux/amd64",
+      "platformDigest": "sha256:8c8c98f3d7187d4c67cf6375b285237a0cd268a09f1e7fc3da53bb639ea20b6c",
+      "sourceIdentityVerified": true,
+      "visibility": "private",
+      "authenticatedDigestPull": true,
+      "manifestIntegrityVerified": true,
+      "manualAssociationStatus": "MANUAL_ASSOCIATION_VERIFIED"
+    },
+    "migrate": {
+      "acceptanceStatus": "RELEASE_VERIFIED",
+      "platform": "linux/amd64",
+      "platformDigest": "sha256:1d9b1ce0e74a2a793e270903250468ac2f262d9c562f8f0f361a1187c63e3149",
+      "sourceIdentityVerified": true,
+      "visibility": "private",
+      "authenticatedDigestPull": true,
+      "manifestIntegrityVerified": true,
+      "manualAssociationStatus": "MANUAL_ASSOCIATION_VERIFIED"
+    }
+  },
+  "artifactRegistry": {
+    "destination": "us-central1-docker.pkg.dev/inspiring-tower-423517-i6/clipforge-staging-images",
+    "visibilityRequirement": "PRIVATE_IAM",
+    "imageSelection": "api-worker",
+    "transferStatus": "PENDING_API_WORKER",
+    "previousTransferRun": "https://github.com/ragrats1403/clipforge/actions/runs/40169363865",
+    "images": {
+      "web": {
+        "status": "RETAIN_PREVIOUSLY_VERIFIED",
+        "destination": "us-central1-docker.pkg.dev/inspiring-tower-423517-i6/clipforge-staging-images/clip-web@sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946",
+        "destinationDigest": "sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946"
+      },
+      "api": {
+        "status": "NOT_TRANSFERRED",
+        "expectedDestination": "us-central1-docker.pkg.dev/inspiring-tower-423517-i6/clipforge-staging-images/clip-api@sha256:5d0da5298047482243f40643ff4870e9285e7c90c0049eb1602cdbf013eaa80a",
+        "destinationDigest": null
+      },
+      "worker": {
+        "status": "NOT_TRANSFERRED",
+        "expectedDestination": "us-central1-docker.pkg.dev/inspiring-tower-423517-i6/clipforge-staging-images/clip-worker@sha256:f5a878316a9dfe35c486f2929722209c3ee7110a4184bbb61f0d2bfe38da2947",
+        "destinationDigest": null
+      },
+      "migrate": {
+        "status": "RETAIN_PREVIOUSLY_VERIFIED",
+        "destination": "us-central1-docker.pkg.dev/inspiring-tower-423517-i6/clipforge-staging-images/clip-migrate@sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2",
+        "destinationDigest": "sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2"
+      }
+    }
+  }
+}
