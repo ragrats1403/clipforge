@@ -2,11 +2,12 @@ import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
 import {semanticRankingFingerprint,finalSelectionFingerprint,type FinalSelectionConfig} from '@clip/ai-engine';
 import {parseStagingEnv} from '../../scripts/validate-staging-release.mjs';
-import {validateStagingModelProfile,validateStagingModelInventory,validateStagingModelCompose} from '../../scripts/staging-model-profile.mjs';
+import {validateOllamaAlias,validateStagingModelProfile,validateStagingModelInventory,validateStagingModelCompose} from '../../scripts/staging-model-profile.mjs';
 
 const base=parseStagingEnv(readFileSync('infrastructure/google-staging.env.example','utf8'));
 const experimental={...base,...parseStagingEnv(readFileSync('infrastructure/google-staging.qwen3-4b.env.example','utf8'))};
 const configs=[base,experimental];
+const oldAlias=`clipforge-qwen3:4b-q4_K_M-sha256-${experimental.CLOUD_MODEL_DIGEST}`;
 function inventory(e:Record<string,string>){const p=validateStagingModelProfile(e);return{models:[...new Set([p.source,p.model])].map(name=>({name,digest:p.digest,details:{quantization_level:'Q4_K_M'}}))};}
 function compose(e:Record<string,string>){const profile=validateStagingModelProfile(e);return{name:'clip-google-staging',services:{
   api:{environment:{...e}},worker:{scale:1,environment:{...e}},migrate:{environment:{...e}},
@@ -14,6 +15,12 @@ function compose(e:Record<string,string>){const profile=validateStagingModelProf
 }};}
 
 describe('Optional cloud CPU model profile (offline only)',()=>{
+ it('rejects the original 81-character tag before provider startup',()=>{expect(oldAlias.split(':')[1]).toHaveLength(81);expect(()=>validateStagingModelProfile({...experimental,SEMANTIC_MODEL:oldAlias})).toThrow('Invalid Ollama runtime alias');});
+ it('accepts the exact corrected template alias and preserves independent artifact identity',()=>{expect(experimental.SEMANTIC_MODEL).toBe(`clipforge-qwen4b-q4km:sha256-${experimental.CLOUD_MODEL_DIGEST}`);expect(experimental.SEMANTIC_MODEL.split(':')[1]).toHaveLength(71);expect(validateStagingModelProfile(experimental)).toMatchObject({digest:'2bfd38a7daaf4b1037efe517ccb73d1a3bbd4822cf89f1a82be1569050a114e0',source:'qwen3:4b-q4_K_M',quantization:'Q4_K_M'});});
+ it('accepts an otherwise valid 80-character tag syntactically without approving an unknown profile alias',()=>{const alias=`model:${'a'.repeat(80)}`;expect(validateOllamaAlias(alias)).toBe(alias);expect(()=>validateStagingModelProfile({...experimental,SEMANTIC_MODEL:alias})).toThrow('identity mismatch');});
+ it.each([`model:${'a'.repeat(81)}`,`${'a'.repeat(81)}:tag`,'model:','model','-model:tag','model:.tag','model:has space','model:bad/tag','model:bad@tag','model:é','namespace/model:tag','model:tag\n'])('rejects unsupported runtime alias syntax %j',alias=>{expect(()=>validateOllamaAlias(alias)).toThrow();});
+ it.each(['CLOUD_MODEL_DIGEST','SEMANTIC_MODEL'])('rejects missing required %s identity',key=>{expect(()=>validateStagingModelProfile({...experimental,[key]:undefined})).toThrow();});
+ it.each(['source','alias'])('rejects missing %s quantization evidence',which=>{const receipt=inventory(experimental);Object.assign(receipt.models[which==='source'?0:1]!.details,{quantization_level:undefined});expect(()=>validateStagingModelInventory(experimental,receipt)).toThrow('quantization mismatch');});
  it.each(configs)('validates explicit $CLOUD_MODEL_PROFILE without promoting the local default',e=>{const p=validateStagingModelProfile(e);expect(p.model).toBe(e.SEMANTIC_MODEL);expect(validateStagingModelInventory(e,inventory(e)).status).toBe('MODEL_INVENTORY_VALIDATED');expect(validateStagingModelCompose(e,compose(e)).deploymentAuthorized).toBe(false);});
  it('keeps the baseline template and application defaults intact',()=>{expect(base.SEMANTIC_MODEL).toBe('qwen3:8b');expect(experimental.SEMANTIC_MODEL).toContain(experimental.CLOUD_MODEL_DIGEST);expect(experimental.SEMANTIC_MODEL).not.toBe('qwen3:4b-q4_K_M');expect(experimental.SEMANTIC_BATCH_SIZE).toBe(base.SEMANTIC_BATCH_SIZE);expect(experimental.SEMANTIC_PROVIDER_MAX_RETRIES).toBe('2');expect(experimental.REFINEMENT_BATCH_SIZE).toBe('4');});
  it.each([
@@ -26,9 +33,9 @@ describe('Optional cloud CPU model profile (offline only)',()=>{
  it('separates existing ranking and selection fingerprints by model revision',()=>{
   const ranking={batchSize:8,shortlistSize:15,maxCandidateChars:4000,preContextSeconds:10,postContextSeconds:10,providerMaxRetries:2,structuredOutputMode:'strict-json-schema'};
   const selection:FinalSelectionConfig={preMaxMs:5000,postMaxMs:5000,maxStartOptions:5,maxEndOptions:5,maxRangeOptions:12,minDurationMs:1000,maxDurationMs:10000,topCandidateCount:12,maxClips:2,overlapIouThreshold:.65,batchSize:4,maxContextChars:2000,strongGapMs:1000};
-  const models=[base.SEMANTIC_MODEL,experimental.SEMANTIC_MODEL,experimental.SEMANTIC_MODEL.replace(experimental.CLOUD_MODEL_DIGEST,'f'.repeat(64))];
-  expect(new Set(models.map(m=>semanticRankingFingerprint('same-evidence','openai-compatible',m,ranking))).size).toBe(3);
-  expect(new Set(models.map(m=>finalSelectionFingerprint('same-ranking','openai-compatible',m,selection,{seed:42}))).size).toBe(3);
+  const models=[base.SEMANTIC_MODEL,experimental.SEMANTIC_MODEL,oldAlias,experimental.SEMANTIC_MODEL.replace(experimental.CLOUD_MODEL_DIGEST,'f'.repeat(64))];
+  expect(new Set(models.map(m=>semanticRankingFingerprint('same-evidence','openai-compatible',m,ranking))).size).toBe(4);
+  expect(new Set(models.map(m=>finalSelectionFingerprint('same-ranking','openai-compatible',m,selection,{seed:42}))).size).toBe(4);
  });
  it.each(['api-model','worker-model','limits','memory','gpu-env','gpu-device','host-network','public-port','worker-replicas','worker-concurrency','ollama-parallel','context','effective-database','effective-origin','effective-auth','migrate-database'])('rejects merged Compose drift: %s',mutation=>{
   const c=compose(experimental),services=c.services;

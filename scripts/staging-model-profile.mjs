@@ -2,11 +2,21 @@
 const fourBDigest='2bfd38a7daaf4b1037efe517ccb73d1a3bbd4822cf89f1a82be1569050a114e0';
 export const STAGING_OLLAMA_IMAGE='ollama/ollama@sha256:dea72d1e22270fe095b68fdf756d2b489d615643c5a2eaebbc5f569181e322d8';
 export const STAGING_MODEL_PROFILES=Object.freeze({
-  'qwen3-8b-baseline':Object.freeze({source:'qwen3:8b',model:'qwen3:8b',digest:'500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41',memory:'7680m',memoryBytes:7680*1024**2}),
-  'qwen3-4b-cpu-experimental':Object.freeze({source:'qwen3:4b-q4_K_M',model:`clipforge-qwen3:4b-q4_K_M-sha256-${fourBDigest}`,digest:fourBDigest,memory:'6144m',memoryBytes:6144*1024**2})
+  'qwen3-8b-baseline':Object.freeze({source:'qwen3:8b',model:'qwen3:8b',digest:'500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41',quantization:'Q4_K_M',memory:'7680m',memoryBytes:7680*1024**2}),
+  'qwen3-4b-cpu-experimental':Object.freeze({source:'qwen3:4b-q4_K_M',model:`clipforge-qwen4b-q4km:sha256-${fourBDigest}`,digest:fourBDigest,quantization:'Q4_K_M',memory:'6144m',memoryBytes:6144*1024**2})
 });
 
+// Explicit local model:tag aliases only; no registry/namespace or implicit latest.
+// Pinned Ollama v0.40.11 types/model/name.go: each ASCII part is 1..80 bytes,
+// starts with alphanumeric/underscore, then permits alphanumeric, underscore, - .
+// Syntax acceptance is separate from the reviewed profile/identity allowlist.
+export function validateOllamaAlias(alias){
+  if(typeof alias!=='string'||!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}:[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$/.test(alias))throw Error('Invalid Ollama runtime alias');
+  return alias;
+}
+
 export function validateStagingModelProfile(e){
+  validateOllamaAlias(e.SEMANTIC_MODEL);
   const profile=Object.hasOwn(STAGING_MODEL_PROFILES,e.CLOUD_MODEL_PROFILE??'')?STAGING_MODEL_PROFILES[e.CLOUD_MODEL_PROFILE]:null;
   if(!profile||e.SEMANTIC_MODEL!==profile.model||e.CLOUD_MODEL_DIGEST!==profile.digest||e.OLLAMA_MEMORY_LIMIT!==profile.memory)throw Error('Staging model profile identity mismatch');
   if(e.OLLAMA_IMAGE!==STAGING_OLLAMA_IMAGE)throw Error('Reviewed Ollama runtime digest required');
@@ -20,7 +30,7 @@ export function validateStagingModelInventory(e,inventory){
   if(!Array.isArray(inventory?.models))throw Error('Provider model inventory required');
   for(const name of new Set([profile.source,profile.model])){
     const matches=inventory.models.filter(row=>row.name===name);
-    if(matches.length!==1||matches[0].digest!==profile.digest||matches[0].details?.quantization_level!=='Q4_K_M')throw Error('Provider model revision or quantization mismatch');
+    if(matches.length!==1||matches[0].digest!==profile.digest||matches[0].details?.quantization_level!==profile.quantization)throw Error('Provider model revision or quantization mismatch');
   }
   return {profile:e.CLOUD_MODEL_PROFILE,model:profile.model,digest:profile.digest,status:'MODEL_INVENTORY_VALIDATED'};
 }
