@@ -14,5 +14,5 @@ export default defineConfig({
     '@clip/storage': `${root}packages/storage/src/index.ts`
     ,'@clip/video-engine': `${root}packages/video-engine/src/index.ts`
   } },
-  test: { environment: 'node', setupFiles:['./tests/integration-resource-setup.ts'], testTimeout: 60000, hookTimeout: 60000, fileParallelism: false }
+  test: { include: ['tests/**/*.test.ts', 'tests/**/*.spec.ts'], environment: 'node', setupFiles:['./tests/integration-resource-setup.ts'], testTimeout: 60000, hookTimeout: 60000, fileParallelism: false }
 });
