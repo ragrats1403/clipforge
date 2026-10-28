@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import type {PrismaClient} from '@clip/database';
 import {ALIGNMENT_RECOVERY_VERSION,recoverTranscriptAlignment,TranscriptionError,type AlignmentEvidence,type ProviderTranscript,type TranscriptionProvider} from '@clip/ai-engine';
-import {runProcess} from '@clip/video-engine';
+import {runProcess,localMediaInputArgs} from '@clip/video-engine';
 import type {ObjectStorageProvider} from '@clip/storage';
 import {StaleClaimError} from './services.js';
 
@@ -26,7 +26,7 @@ export async function recoverWhisperAlignment(input:{db:PrismaClient;objects:Obj
    await input.assertOwnership();signal.throwIfAborted();
    const path=join(input.scratch,`alignment-${regionSequence++}.flac`);
    // The canonical audio is 16 kHz. Integer sample offsets avoid seek/rounding drift.
-   await runProcess(input.ffmpegPath,['-nostdin','-y','-v','error','-i',input.audioPath,'-af',`atrim=start_sample=${startMs*16}:end_sample=${endMs*16},asetpts=PTS-STARTPTS`,'-ac','1','-ar','16000','-c:a','flac',path],{timeoutMs:input.processTimeoutMs,signal,maxOutputBytes:262144});
+   await runProcess(input.ffmpegPath,['-nostdin','-y','-v','error',...localMediaInputArgs(input.audioPath),'-af',`atrim=start_sample=${startMs*16}:end_sample=${endMs*16},asetpts=PTS-STARTPTS`,'-ac','1','-ar','16000','-c:a','flac',path],{timeoutMs:input.processTimeoutMs,signal,maxOutputBytes:262144});
    cropHashes.set(`${startMs}:${endMs}`,createHash('sha256').update(await readFile(path)).digest('hex'));
    return input.provider.transcribe({audioPath:path,contentType:'audio/flac',durationMs:endMs-startMs},signal);
   },evidence,signal);

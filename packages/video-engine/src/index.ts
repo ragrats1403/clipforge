@@ -1,5 +1,4 @@
-import { spawn } from 'node:child_process';
-import type { ChildProcess } from 'node:child_process';
+import { isAbsolute } from 'node:path';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
@@ -58,24 +57,9 @@ export function validateMedia(probe: MediaProbe, limits: { maxDurationSeconds: n
   if (probe.width < 16 || probe.height < 16 || probe.width > 16_384 || probe.height > 16_384) throw new MediaValidationError('DIMENSIONS_NOT_ALLOWED', 'Video dimensions are outside supported limits');
 }
 
-export interface ProcessRunnerOptions { timeoutMs: number; signal?: AbortSignal | undefined; maxOutputBytes?: number | undefined; }
-const activeMediaProcesses = new Set<ChildProcess>();
-export function activeMediaProcessCount(): number { return activeMediaProcesses.size; }
-export function abortActiveMediaProcesses(): void { for (const child of activeMediaProcesses) { child.kill('SIGTERM'); setTimeout(() => { if (child.exitCode === null) child.kill('SIGKILL'); }, 1000).unref(); } }
-export async function runProcess(executable: string, args: string[], options: ProcessRunnerOptions): Promise<{ stdout: string; stderr: string }> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(executable, args, { shell: false, windowsHide: true, stdio: ['ignore','pipe','pipe'] });
-    activeMediaProcesses.add(child);
-    const max = options.maxOutputBytes ?? 1_048_576; const out: Buffer[] = [], err: Buffer[] = []; let outSize = 0, errSize = 0; let settled = false;
-    const append = (parts: Buffer[], chunk: Buffer, size: number) => { if (size < max) parts.push(chunk.subarray(0, Math.max(0, max - size))); };
-    child.stdout.on('data', (chunk: Buffer) => { append(out, chunk, outSize); outSize += chunk.length; if (outSize > max) child.kill(); });
-    child.stderr.on('data', (chunk: Buffer) => { append(err, chunk, errSize); errSize += chunk.length; });
-    const terminate = () => { child.kill('SIGTERM'); setTimeout(() => { if (child.exitCode === null) child.kill('SIGKILL'); }, 1000).unref(); };
-    const timer = setTimeout(terminate, options.timeoutMs); const aborted = () => terminate(); options.signal?.addEventListener('abort', aborted, { once: true });
-    child.on('error', (error) => { activeMediaProcesses.delete(child); if (settled) return; settled = true; clearTimeout(timer); reject(error); });
-    child.on('close', (code) => { activeMediaProcesses.delete(child); if (settled) return; settled = true; clearTimeout(timer); options.signal?.removeEventListener('abort', aborted); const stdout = Buffer.concat(out).toString('utf8'); const stderr = Buffer.concat(err).toString('utf8'); if (code === 0 && outSize <= max) resolve({ stdout, stderr }); else reject(new Error(`Media process exited with code ${code}: ${stderr.slice(-4000)}`)); });
-  });
-}
+export { runProcess, activeMediaProcessCount, abortActiveMediaProcesses } from './process-runner.js';
+import { runProcess } from './process-runner.js';
+export type { ProcessRunnerOptions } from './process-runner.js';
 export async function assertMediaTools(ffmpegPath: string, ffprobePath: string, timeoutMs = 10_000): Promise<void> {
   await runProcess(ffmpegPath, ['-version'], { timeoutMs }); await runProcess(ffprobePath, ['-version'], { timeoutMs });
 }
@@ -114,7 +98,7 @@ export function buildFinalCompositionArgs(input:string,assPath:string,output:str
   if(!keyframes.length)throw new MediaValidationError('COMPOSITION_INPUT_INVALID','Reframe plan has no keyframes');const crop=keyframes[0]!;
   if(keyframes.some(k=>k.cropWidth!==crop.cropWidth||k.cropHeight!==crop.cropHeight))throw new MediaValidationError('COMPOSITION_INPUT_INVALID','Dynamic crop dimensions must remain constant');
   const x=piecewiseExpression(keyframes,'cropX',sourceWidth,crop.cropWidth),y=piecewiseExpression(keyframes,'cropY',sourceHeight,crop.cropHeight),video=`[0:v:0]setpts=PTS-STARTPTS,crop=w=${crop.cropWidth}:h=${crop.cropHeight}:x='${x}':y='${y}',scale=${profile.width}:${profile.height}:flags=lanczos,setsar=1,subtitles=filename='${filterPath(assPath)}'[v]`;
-  return['-nostdin','-y','-v','error','-i',input,'-filter_complex',video,'-map','[v]',...(hasAudio?['-map','0:a:0?']:[]),'-c:v',profile.videoCodec,'-preset',profile.preset,'-crf',String(profile.crf),'-pix_fmt',profile.pixelFormat,...(hasAudio?['-c:a',profile.audioCodec,'-b:a',profile.audioBitrate,'-ar',String(profile.audioSampleRate)]:['-an']),'-map_metadata','-1','-map_chapters','-1','-movflags','+faststart','-fs',String(profile.maxOutputBytes),output];
+  return['-nostdin','-y','-v','error',...localMediaInputArgs(input),'-filter_complex',video,'-map','[v]',...(hasAudio?['-map','0:a:0?']:[]),'-c:v',profile.videoCodec,'-preset',profile.preset,'-crf',String(profile.crf),'-pix_fmt',profile.pixelFormat,...(hasAudio?['-c:a',profile.audioCodec,'-b:a',profile.audioBitrate,'-ar',String(profile.audioSampleRate)]:['-an']),'-map_metadata','-1','-map_chapters','-1','-movflags','+faststart','-fs',String(profile.maxOutputBytes),output];
 }
 export function validateFinalComposition(probe:MediaProbe,expectedDurationMs:number,hasAudio:boolean,profile:FinalCompositionProfile):void{
   if(!probe.containerFormat.split(',').some(value=>value==='mov'||value==='mp4')||probe.videoStreamCount!==1||probe.videoCodec!=='h264'||probe.pixelFormat!==profile.pixelFormat)throw new MediaValidationError('FINAL_OUTPUT_INVALID','Final video stream is not canonical H.264 MP4');
@@ -140,19 +124,31 @@ export function buildClipEditRenderArgs(input:string,assPath:string|undefined,ou
   if(keyframes.some(frame=>frame.cropWidth!==crop.cropWidth||frame.cropHeight!==crop.cropHeight))throw new MediaValidationError('EDIT_INPUT_INVALID','Dynamic crop dimensions must remain constant');
   const start=(trimStartMs/1000).toFixed(3),end=(trimEndMs/1000).toFixed(3),x=piecewiseExpression(keyframes,'cropX',sourceWidth,crop.cropWidth),y=piecewiseExpression(keyframes,'cropY',sourceHeight,crop.cropHeight),subtitles=assPath?`,subtitles=filename='${filterPath(assPath)}'`:'';
   const video=`[0:v:0]trim=start=${start}:end=${end},setpts=PTS-STARTPTS,crop=w=${crop.cropWidth}:h=${crop.cropHeight}:x='${x}':y='${y}',scale=${profile.width}:${profile.height}:flags=lanczos,setsar=1${subtitles}[v]`,audio=hasAudio?`;[0:a:0]atrim=start=${start}:end=${end},asetpts=PTS-STARTPTS,aresample=${profile.audioSampleRate}:async=1:first_pts=0[a]`:'';
-  return['-nostdin','-y','-v','error','-i',input,'-filter_complex',video+audio,'-map','[v]',...(hasAudio?['-map','[a]']:[]),'-c:v',profile.videoCodec,'-preset',profile.preset,'-crf',String(profile.crf),'-pix_fmt',profile.pixelFormat,...(hasAudio?['-c:a',profile.audioCodec,'-b:a',profile.audioBitrate,'-ar',String(profile.audioSampleRate)]:['-an']),'-map_metadata','-1','-map_chapters','-1','-movflags','+faststart','-fs',String(profile.maxOutputBytes),output];
+  return['-nostdin','-y','-v','error',...localMediaInputArgs(input),'-filter_complex',video+audio,'-map','[v]',...(hasAudio?['-map','[a]']:[]),'-c:v',profile.videoCodec,'-preset',profile.preset,'-crf',String(profile.crf),'-pix_fmt',profile.pixelFormat,...(hasAudio?['-c:a',profile.audioCodec,'-b:a',profile.audioBitrate,'-ar',String(profile.audioSampleRate)]:['-an']),'-map_metadata','-1','-map_chapters','-1','-movflags','+faststart','-fs',String(profile.maxOutputBytes),output];
+}
+// Server-owned regular media files only. Playlists/concat/image sequences and
+// network/pipe protocols are deliberately unsupported at this parser boundary.
+// This limits parser features; it is NOT an OS filesystem/network sandbox.
+export function localMediaInputArgs(input: string): string[] {
+  if (!input || input.includes('\0') || input.startsWith('-') || input.split(/[\\/]/).includes('..') ||
+      (input.includes(':') && !/^[a-zA-Z]:[\\/]/.test(input)) || input.startsWith('\\\\') || input.startsWith('//'))
+    throw new MediaValidationError('MEDIA_PATH_NOT_ALLOWED', 'Media input must be a local application file');
+  // A drive-qualified path must be absolute (reject drive-relative Windows paths).
+  if (/^[a-zA-Z]:/.test(input) && !isAbsolute(input))
+    throw new MediaValidationError('MEDIA_PATH_NOT_ALLOWED', 'Media input must be absolute');
+  return ['-protocol_whitelist','file','-format_whitelist','mov,matroska,webm,flac','-i',input];
 }
 export async function probeMedia(ffprobePath: string, input: string, timeoutMs: number, signal?: AbortSignal): Promise<MediaProbe> {
   let stdout: string;
-  try { ({ stdout } = await runProcess(ffprobePath, ['-v','error','-print_format','json','-show_format','-show_streams','-protocol_whitelist','file,pipe',input], { timeoutMs, signal })); }
+  try { ({ stdout } = await runProcess(ffprobePath, ['-v','error','-print_format','json','-show_format','-show_streams',...localMediaInputArgs(input)], { timeoutMs, signal })); }
   catch (error) { throw new MediaValidationError('UNREADABLE_MEDIA', `FFprobe could not inspect the uploaded media: ${error instanceof Error ? error.message.slice(-500) : 'unknown error'}`); }
   return parseFfprobeJson(stdout);
 }
 export async function generateProxy(ffmpegPath: string, input: string, output: string, timeoutMs: number, signal?: AbortSignal): Promise<void> {
-  await runProcess(ffmpegPath, ['-nostdin','-y','-v','error','-i',input,'-map','0:v:0','-map','0:a:0?','-vf',"scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",'-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart',output], { timeoutMs, signal, maxOutputBytes: 262_144 });
+  await runProcess(ffmpegPath, ['-nostdin','-y','-v','error',...localMediaInputArgs(input),'-map','0:v:0','-map','0:a:0?','-vf',"scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",'-c:v','libx264','-preset','veryfast','-crf','28','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart',output], { timeoutMs, signal, maxOutputBytes: 262_144 });
 }
 export async function generateThumbnail(ffmpegPath: string, input: string, output: string, timestampSeconds: number, timeoutMs: number, signal?: AbortSignal): Promise<void> {
-  await runProcess(ffmpegPath, ['-nostdin','-y','-v','error','-ss',timestampSeconds.toFixed(3),'-i',input,'-frames:v','1','-vf','scale=w=640:h=-2:force_original_aspect_ratio=decrease','-q:v','3',output], { timeoutMs, signal, maxOutputBytes: 262_144 });
+  await runProcess(ffmpegPath, ['-nostdin','-y','-v','error','-ss',timestampSeconds.toFixed(3),...localMediaInputArgs(input),'-frames:v','1','-vf','scale=w=640:h=-2:force_original_aspect_ratio=decrease','-q:v','3',output], { timeoutMs, signal, maxOutputBytes: 262_144 });
 }
 export interface ExtractedAnalysisFrame { timestampMs:number; path:string; }
 export async function extractAnalysisFrames(ffmpegPath:string,input:string,outputPattern:string,durationMs:number,sampleIntervalMs:number,maxFrames:number,timeoutMs:number,signal?:AbortSignal):Promise<ExtractedAnalysisFrame[]>{
@@ -160,11 +156,11 @@ export async function extractAnalysisFrames(ffmpegPath:string,input:string,outpu
   const fps=(1000/sampleIntervalMs).toFixed(8);
   const scale="scale=w='trunc(min(320/iw,240/ih)*iw/2)*2':h='trunc(min(320/iw,240/ih)*ih/2)*2'";
   const filter=`fps=fps=${fps}:start_time=0,${scale},pad=320:240:(ow-iw)/2:(oh-ih)/2:black`;
-  await runProcess(ffmpegPath,['-nostdin','-y','-v','error','-i',input,'-map','0:v:0','-vf',filter,'-frames:v',String(count),'-c:v','ppm','-start_number','0',outputPattern],{timeoutMs,signal,maxOutputBytes:262_144});
+  await runProcess(ffmpegPath,['-nostdin','-y','-v','error',...localMediaInputArgs(input),'-map','0:v:0','-vf',filter,'-frames:v',String(count),'-c:v','ppm','-start_number','0',outputPattern],{timeoutMs,signal,maxOutputBytes:262_144});
   return Array.from({length:count},(_,index)=>({timestampMs:Math.min(durationMs-1,index*sampleIntervalMs),path:outputPattern.replace('%05d',String(index).padStart(5,'0'))}));
 }
 export async function extractTranscriptionAudio(ffmpegPath: string, input: string, output: string, timeoutMs: number, signal?: AbortSignal): Promise<void> {
-  await runProcess(ffmpegPath, ['-nostdin','-y','-v','error','-i',input,'-map','0:a:0','-vn','-ac','1','-ar','16000','-c:a','flac','-compression_level','8',output], { timeoutMs, signal, maxOutputBytes: 262_144 });
+  await runProcess(ffmpegPath, ['-nostdin','-y','-v','error',...localMediaInputArgs(input),'-map','0:a:0','-vn','-ac','1','-ar','16000','-c:a','flac','-compression_level','8',output], { timeoutMs, signal, maxOutputBytes: 262_144 });
 }
 
 export const CLIP_RENDER_VERSION='final-clip-render-v1';
@@ -177,7 +173,7 @@ export function buildClipRenderArgs(input:string,output:string,startMs:number,en
   const start=(startMs/1000).toFixed(3),end=(endMs/1000).toFixed(3);
   const scale=`scale=w='min(${profile.maxDimension},iw)':h='min(${profile.maxDimension},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`;
   const filters=hasAudio?`[0:v:0]setpts=PTS-STARTPTS,trim=start=${start}:end=${end},setpts=PTS-STARTPTS,${scale},setsar=1[v];[0:a:0]asetpts=PTS-STARTPTS,atrim=start=${start}:end=${end},asetpts=PTS-STARTPTS,aresample=${profile.audioSampleRate}:async=1:first_pts=0[a]`:`[0:v:0]setpts=PTS-STARTPTS,trim=start=${start}:end=${end},setpts=PTS-STARTPTS,${scale},setsar=1[v]`;
-  return ['-nostdin','-y','-v','error','-i',input,'-filter_complex',filters,'-map','[v]',...(hasAudio?['-map','[a]']:[]),'-c:v',profile.videoCodec,'-preset',profile.preset,'-crf',String(profile.crf),'-pix_fmt',profile.pixelFormat,...(hasAudio?['-c:a',profile.audioCodec,'-b:a',profile.audioBitrate,'-ar',String(profile.audioSampleRate)]:['-an']),'-map_metadata','-1','-map_chapters','-1','-movflags','+faststart','-fs',String(profile.maxOutputBytes),output];
+  return ['-nostdin','-y','-v','error',...localMediaInputArgs(input),'-filter_complex',filters,'-map','[v]',...(hasAudio?['-map','[a]']:[]),'-c:v',profile.videoCodec,'-preset',profile.preset,'-crf',String(profile.crf),'-pix_fmt',profile.pixelFormat,...(hasAudio?['-c:a',profile.audioCodec,'-b:a',profile.audioBitrate,'-ar',String(profile.audioSampleRate)]:['-an']),'-map_metadata','-1','-map_chapters','-1','-movflags','+faststart','-fs',String(profile.maxOutputBytes),output];
 }
 export async function renderClip(ffmpegPath:string,input:string,output:string,startMs:number,endMs:number,hasAudio:boolean,profile:ClipRenderProfile,timeoutMs:number,signal?:AbortSignal):Promise<void>{await runProcess(ffmpegPath,buildClipRenderArgs(input,output,startMs,endMs,hasAudio,profile),{timeoutMs,signal,maxOutputBytes:262_144});}
 export function validateRenderedClip(probe:MediaProbe,requestedDurationMs:number,profile:ClipRenderProfile):void{
