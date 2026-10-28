@@ -260,9 +260,13 @@ export class UrlImportJobProcessor {
         contentType = result.contentType.startsWith("video/")
           ? result.contentType
           : "application/octet-stream";
-      await this.stage(c, "STORE_IMPORTED_SOURCE", "STORING", () =>
-        this.storage.putFile(key, file, contentType),
-      );
+      const stored=await this.stage(c, "STORE_IMPORTED_SOURCE", "STORING", async () => {
+        await this.storage.putFile(key,file,contentType);
+        const metadata=await this.storage.getObjectMetadata(key);
+        if(!metadata.etag||metadata.sizeBytes!==result.downloadedBytes||metadata.contentType!==contentType)
+          throw new MediaValidationError('SOURCE_OBJECT_CHANGED','Imported object does not match downloaded source');
+        return metadata;
+      });
       await this.stage(c, "FINALIZE_URL_IMPORT", "STORING", async () => {
         await this.require(c);
         await this.db.$transaction(async (tx) => {
@@ -304,7 +308,7 @@ export class UrlImportJobProcessor {
               videoAssetId: asset.id,
               type: "MEDIA_INGESTION",
               status: "QUEUED",
-              input: { assetId: asset.id },
+              input: { assetId: asset.id, sourceIdentity:{version:1,key,etag:stored.etag!,sizeBytes:result.downloadedBytes,contentType} },
               maxRetries: this.config.MAX_JOB_RETRIES,
               queuedAt: new Date(),
               stages: {

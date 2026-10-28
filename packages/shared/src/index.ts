@@ -93,9 +93,11 @@ export const STAGES = [
 export const mediaUploadRequestSchema = z.object({
   fileName: z.string().trim().min(1).max(255),
   contentType: z.enum(['video/mp4', 'video/quicktime', 'video/webm']),
-  sizeBytes: z.number().int().positive()
+  sizeBytes: z.number().int().positive(),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/).optional()
 }).strict();
 export type MediaUploadRequest = z.infer<typeof mediaUploadRequestSchema>;
+export const finalizedUploadIdentitySchema=z.object({version:z.literal(1),key:z.string().min(1),etag:z.string().min(1).max(512),sizeBytes:z.number().int().positive(),contentType:z.string().min(1)}).strict();
 
 export const mediaAssetStatuses = ['PENDING_UPLOAD','UPLOADED','INSPECTING','READY','REJECTED','FAILED','DELETED'] as const;
 export type MediaAssetStatus = typeof mediaAssetStatuses[number];

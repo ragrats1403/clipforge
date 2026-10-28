@@ -31,7 +31,7 @@ describe('disposable S3 server compatibility through application client', () => 
     const body = Buffer.from('{"fixture":"disposable-ci-artifact"}');
     const file = join(scratch, 'artifact.json'); await writeFile(file, body);
     expect((await storage.putFile(key, file, 'application/json')).sizeBytes).toBe(body.length);
-    expect(await storage.getObjectMetadata(key)).toEqual({ key, contentType: 'application/json', sizeBytes: body.length });
+    expect(await storage.getObjectMetadata(key)).toMatchObject({ key, contentType: 'application/json', sizeBytes: body.length, etag:expect.any(String) });
     expect((await storage.listObjects(prefix, 10)).map(o => o.key)).toContain(key);
     const target = join(scratch, 'download.json'); await storage.downloadToFile(key, target);
     expect(await readFile(target)).toEqual(body);
@@ -49,6 +49,18 @@ describe('disposable S3 server compatibility through application client', () => 
     expect(response.ok).toBe(true); expect(await response.text()).toBe('signed-ci-fixture');
     const tampered = new URL(download); tampered.searchParams.set('X-Amz-Signature', '0'.repeat(64));
     expect((await fetch(tampered)).status).toBe(403);
+  });
+  it('conditionally snapshots bytes and rejects stale-copy and bounded-read identities', async () => {
+    const key=`${prefix}mutable`,frozen=`${prefix}frozen`;keys.push(key,frozen);
+    await storage.putObject(key,Buffer.from('first'),'text/plain');
+    const before=await storage.getObjectMetadata(key);
+    const copy=await storage.freezeUpload(key,frozen,before);
+    await storage.putObject(key,Buffer.from('later'),'text/plain');
+    await expect(storage.freezeUpload(key,`${prefix}stale`,before)).rejects.toThrow();
+    const target=join(scratch,'frozen');await storage.downloadToFile(copy.key,target,{sizeBytes:5,etag:copy.etag!});
+    expect(await readFile(target,'utf8')).toBe('first');
+    await expect(storage.downloadToFile(copy.key,target,{sizeBytes:4,etag:copy.etag!})).rejects.toThrow();
+    await expect(storage.downloadToFile(copy.key,target,{sizeBytes:5,etag:copy.etag!,sha256:'0'.repeat(64)})).rejects.toThrow();
   });
   it('supports in-memory artifact upload', async () => {
     const key = `${prefix}result.txt`; keys.push(key);

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
   AttemptStatus,
@@ -11,12 +11,13 @@ import {
 } from "@clip/database";
 import {
   derivedStorageKey,
+  finalizedUploadIdentitySchema,
   MEDIA_STAGES,
   queueMessageSchema,
   thumbnailTimestampSeconds,
   type QueueMessage,
 } from "@clip/shared";
-import type { ObjectStorageProvider } from "@clip/storage";
+import { StorageIntegrityError, type ObjectStorageProvider } from "@clip/storage";
 import {
   generateProxy,
   generateThumbnail,
@@ -219,6 +220,7 @@ export class MediaJobProcessor {
     const source = join(scratch, "source.media"),
       proxy = join(scratch, "proxy.mp4"),
       thumbnail = join(scratch, "thumbnail.jpg");
+    let identity: ReturnType<typeof finalizedUploadIdentitySchema.parse> | undefined;
     let downloaded = false,
       sourceHash: string | undefined,
       probe: MediaProbe | undefined;
@@ -227,7 +229,11 @@ export class MediaJobProcessor {
     });
     const ensureSource = async () => {
       if (!downloaded) {
-        await this.objects.downloadToFile(asset.storageKey, source);
+        if(!identity)throw new MediaValidationError('SOURCE_IDENTITY_MISSING','Upload has no bound finalized identity');
+        await this.objects.downloadToFile(asset.storageKey,source,{sizeBytes:Number(asset.sizeBytes),etag:identity.etag,...(asset.sha256?{sha256:asset.sha256}:{}),...(signal?{signal}:{})});
+        if((await stat(source)).size!==Number(asset.sizeBytes))throw new MediaValidationError('SOURCE_OBJECT_CHANGED','Source size differs from finalized upload');
+        sourceHash=await hashFile(source);
+        if(asset.sha256&&sourceHash!==asset.sha256)throw new MediaValidationError('SOURCE_CHECKSUM_MISMATCH','Source SHA-256 differs from accepted checksum');
         downloaded = true;
       }
     };
@@ -246,6 +252,9 @@ export class MediaJobProcessor {
         where: { id: claim.jobId },
         include: { stages: true },
       });
+      const parsed=finalizedUploadIdentitySchema.safeParse((job.input as {sourceIdentity?:unknown})?.sourceIdentity);
+      if(!parsed.success||parsed.data.key!==asset.storageKey||parsed.data.sizeBytes!==Number(asset.sizeBytes)||parsed.data.contentType!==asset.contentType)throw new MediaValidationError('SOURCE_IDENTITY_MISSING','Upload has no valid finalized identity');
+      identity=parsed.data;
       for (const stage of MEDIA_STAGES) {
         const previous = job.stages.find((item) => item.key === stage.key);
         if (previous?.status === StageStatus.SUCCEEDED) continue;
@@ -277,6 +286,7 @@ export class MediaJobProcessor {
         if (stage.key === "VALIDATE_OBJECT") {
           const object = await this.objects.getObjectMetadata(asset.storageKey);
           if (
+            object.etag !== identity.etag || object.contentType!==identity.contentType ||
             object.sizeBytes !== Number(asset.sizeBytes) ||
             object.sizeBytes > this.config.maxUploadBytes
           )
@@ -294,6 +304,7 @@ export class MediaJobProcessor {
                 where: {
                   id: asset.id,
                   status: VideoAssetStatus.INSPECTING,
+                  OR:[{sha256:null},{sha256}],
                   jobs: {
                     some: {
                       currentAttemptId: claim.attemptId,
@@ -454,7 +465,7 @@ export class MediaJobProcessor {
     } catch (error) {
       if (await this.cancelIfRequested(claim)) return;
       if (error instanceof StaleClaimError) return;
-      const rejected = error instanceof MediaValidationError;
+      const rejected = error instanceof MediaValidationError || error instanceof StorageIntegrityError;
       const code = rejected ? error.code : "MEDIA_PROCESSING_FAILED";
       const message = bounded(error);
       const now = new Date();

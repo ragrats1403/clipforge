@@ -276,6 +276,9 @@ describe("Phase 3C durable URL import", () => {
     expect(await storage.getObjectMetadata(asset.storageKey)).toMatchObject({
       sizeBytes: body.length,
     });
+    const ingestion=await db.processingJob.findFirstOrThrow({where:{videoAssetId:asset.id,type:'MEDIA_INGESTION'}});
+    expect(ingestion.input).toMatchObject({assetId:asset.id,sourceIdentity:{version:1,key:asset.storageKey,sizeBytes:body.length,contentType:asset.contentType,etag:expect.any(String)}});
+    expect(asset.status).toBe('READY');
     expect(
       await db.usageReservation.count({
         where: {
