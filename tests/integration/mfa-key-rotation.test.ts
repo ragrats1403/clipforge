@@ -37,7 +37,12 @@ describe("MFA encryption-key rotation acceptance",()=>{
   let release!:()=>void,entered!:()=>void;const ready=new Promise<void>(r=>entered=r),gate=new Promise<void>(r=>release=r);
   const credentials=new Proxy(db.mfaCredential,{get(delegate,property){const value=Reflect.get(delegate,property);if(property==='findMany')return async(...args:unknown[])=>{const rows=await Reflect.apply(value,delegate,args);entered();await gate;return rows};return typeof value==='function'?value.bind(delegate):value}});
   const paused=new Proxy(db,{get(client,property){if(property==='mfaCredential')return credentials;const value=Reflect.get(client,property);return typeof value==='function'?value.bind(client):value}});
-  const rotation=rotateMfaKeys(paused,ring,{execute:true});await ready;const replacement=await serviceA.startReplacement(target.user.id,target.session.id);release();expect((await rotation).oldKeyRetirementSafe).toBe(false);
+  const rotation=rotateMfaKeys(paused,ring,{execute:true});await ready;
+  // The stale scan must also be fenced against a legitimate replacement after
+  // the shared request cooldown. Do not bypass the limiter to manufacture it.
+  let replacement!:Awaited<ReturnType<MfaService['startReplacement']>>;
+  try{await expect.poll(async()=>{try{replacement=await serviceA.startReplacement(target.user.id,target.session.id);return true;}catch(error){if((error as {code?:string}).code==='RATE_LIMITED')return false;throw error;}},{timeout:35000,intervals:[100,500,1000]}).toBe(true);}finally{release();}
+  expect((await rotation).oldKeyRetirementSafe).toBe(false);
   expect((await rotateMfaKeys(db,ring,{execute:true})).oldKeyRetirementSafe).toBe(true);
   const result=await serviceB.confirmReplacement(target.user.id,target.session.id,totp(replacement.manualKey),'rotation-replacement-race');expect(result.recoveryCodes).toHaveLength(10);expect(await db.mfaCredential.findUniqueOrThrow({where:{userId:target.user.id}})).toMatchObject({keyVersion:'B',pendingEncryptedSecret:null});expect((await rotateMfaKeys(db,ring,{execute:false})).oldKeyRetirementSafe).toBe(true);
  });
