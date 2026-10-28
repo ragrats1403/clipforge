@@ -3,7 +3,7 @@ import { promises as dns } from "node:dns";
 import { createWriteStream } from "node:fs";
 import { request as httpRequest, type RequestOptions } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { isIP } from "node:net";
+import { isIP, type LookupFunction } from "node:net";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 import {
@@ -75,7 +75,8 @@ export async function resolvePublicTarget(
   signal: AbortSignal,
   timeoutMs = 5_000,
 ) {
-  const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
+  if (signal.aborted) throw signal.reason;
+  const hostname = url.hostname.toLowerCase().replace(/\.$/, "").replace(/^\[|\]$/g, "");
   if (isBlockedHostname(hostname))
     throw new UrlImportTransportError(
       "BLOCKED_NETWORK_TARGET",
@@ -98,7 +99,7 @@ export async function resolvePublicTarget(
       "The source hostname did not resolve",
       true,
     );
-  if (literal.some((x) => isBlockedAddress(x.address)))
+  if (literal.some((x) => isIP(x.address) !== x.family || isBlockedAddress(x.address)))
     throw new UrlImportTransportError(
       "BLOCKED_NETWORK_TARGET",
       "This address cannot be imported",
@@ -126,6 +127,7 @@ export async function downloadUrlToFile(
     );
   const abort = () => controller.abort(outerSignal?.reason);
   outerSignal?.addEventListener("abort", abort, { once: true });
+  if (outerSignal?.aborted) abort();
   try {
     return await follow(
       normalizeImportUrl(rawUrl),
@@ -282,6 +284,14 @@ async function follow(
   };
 }
 
+// DNS results have already been authorized. This callback never consults DNS.
+export function pinnedLookup(target: ResolvedAddress): LookupFunction {
+  return (_hostname, options, callback) => {
+    if (options.all) callback(null, [target]);
+    else callback(null, target.address, target.family);
+  };
+}
+
 function open(
   url: URL,
   target: ResolvedAddress,
@@ -301,6 +311,7 @@ function open(
         port: url.port || undefined,
         path: `${url.pathname}${url.search}`,
         method: "GET",
+        agent: false, // Do not inherit environment/global proxy agents.
         headers: {
           host: url.host,
           "user-agent": o.userAgent,
@@ -312,8 +323,7 @@ function open(
         ...(o.testOnlyDialAddress
           ? {}
           : {
-              lookup: (_hostname, _options, callback) =>
-                callback(null, dial.address, dial.family),
+              lookup: pinnedLookup(dial),
             }),
       } as RequestOptions,
       (response) => {
@@ -333,6 +343,17 @@ function open(
         });
       },
     );
+    // A pinned lookup bypasses a second DNS resolution and ignores HTTP_PROXY.
+    // Check the connected peer as defense in depth; fixture dialing is injected
+    // only by trusted test code, never by user input or environment configuration.
+    request.once('socket', socket => {
+      socket.once('connect', () => {
+        const actual = socket.remoteAddress;
+        const canonical = (address: string) => isIP(address) === 6 ? new URL(`http://[${address}]/`).hostname : address;
+        if (!actual || canonical(actual) !== canonical(dial.address) || (!o.testOnlyDialAddress && isBlockedAddress(actual)))
+          request.destroy(new UrlImportTransportError('BLOCKED_NETWORK_TARGET', 'The source connection is not permitted'));
+      });
+    });
     request.setTimeout(o.connectTimeoutMs, () =>
       request.destroy(
         new UrlImportTransportError(
@@ -344,7 +365,7 @@ function open(
     );
     request.once("error", (error) =>
       reject(
-        error instanceof UrlImportTransportError
+        signal.aborted ? signal.reason : error instanceof UrlImportTransportError
           ? error
           : new UrlImportTransportError(
               "REMOTE_CONNECTION_FAILED",

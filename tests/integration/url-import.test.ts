@@ -156,7 +156,7 @@ beforeAll(async () => {
         path,
         {
           ...options,
-          resolver: async () => [{ address: "203.0.113.10", family: 4 }],
+          resolver: async () => [{ address: "8.8.8.8", family: 4 }],
           testOnlyDialAddress: () => ({ address: "127.0.0.1", family: 4 }),
         },
         signal,
