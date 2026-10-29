@@ -1,3 +1,4 @@
+import {assertMediaCapabilities, inspectMediaCapabilities} from './browser-media.js';
 import { createHash } from 'node:crypto';
 import { readFile,stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -8,6 +9,12 @@ import { authenticateCreator } from './mfa.js';
 import {captureCreator} from './creator-visual.js';
 
 const fixture=resolve('tests/e2e/.generated/creator-journey.mp4');
+
+test.beforeAll(async ({browser}, testInfo) => {
+  const evidence = await inspectMediaCapabilities(browser);
+  await testInfo.attach('browser-codecs', {body: JSON.stringify(evidence), contentType: 'application/json'});
+  assertMediaCapabilities(evidence);
+});
 
 test('creator completes one automatic project workflow and retains it after reload',async({page},testInfo)=>{
   const identity=await authenticateCreator(page,'Automatic Creator'),query=`workspace=${encodeURIComponent(identity.workspaceId)}`,title=`Creator journey ${Date.now()}`;await page.goto(`/projects?${query}`);await page.getByRole('button',{name:'New project'}).first().click();await page.getByLabel('Project title').fill(title);await page.getByRole('button',{name:'Create Project'}).click();
