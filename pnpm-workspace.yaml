@@ -33,3 +33,8 @@ minimumReleaseAgeExclude:
   - '@node-rs/argon2-win32-ia32-msvc@2.2.2'
   - '@node-rs/argon2-win32-x64-msvc@2.2.2'
   - '@node-rs/argon2@2.2.2'
+
+# S2C-2: parent-scoped security pins; preserve AWS/Nest public contracts.
+overrides:
+  '@aws-sdk/xml-builder@3.901.0>fast-xml-parser': 5.5.7
+  'express>body-parser': 2.4.0

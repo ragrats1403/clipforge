@@ -20,7 +20,7 @@
     "@clip/video-engine": "workspace:*",
     "bullmq": "5.58.5",
     "dotenv": "17.2.2",
-    "nodemailer": "7.0.10",
+    "nodemailer": "7.0.11",
     "pino": "9.9.4"
   },
   "devDependencies": {

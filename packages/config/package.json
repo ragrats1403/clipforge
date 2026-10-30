@@ -1,1 +1,1 @@
-{"name":"@clip/config","private":true,"type":"module","exports":{".":"./src/index.ts","./load-repository-env":"./src/load-repository-env.ts"},"scripts":{"build":"tsc -p tsconfig.json","typecheck":"tsc -p tsconfig.json --noEmit"},"dependencies":{"dotenv":"17.2.2","zod":"4.1.11"}}
+{"name":"@clip/config","private":true,"type":"module","exports":{".":"./src/index.ts","./load-repository-env":"./src/load-repository-env.ts"},"scripts":{"build":"tsc -p tsconfig.json","typecheck":"tsc -p tsconfig.json --noEmit"},"dependencies":{"dotenv":"17.2.2","zod":"4.6.6"}}
