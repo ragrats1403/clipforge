@@ -14,11 +14,11 @@ export interface ListedObject { key: string; sizeBytes: number; lastModified: Da
 export interface ObjectStorageProvider {
   ensureBucket(): Promise<void>;
   putObject(key: string, body: Uint8Array, contentType: string): Promise<StoredObject>;
-  putFile(key: string, filePath: string, contentType: string): Promise<StoredObject>;
+  putFile(key: string, filePath: string, contentType: string, signal?: AbortSignal): Promise<StoredObject>;
   downloadToFile(key: string, filePath: string, integrity?: ReadIntegrity): Promise<void>;
   freezeUpload?(key: string, destination: string, expected: StoredObject): Promise<StoredObject>;
   getObjectMetadata(key: string): Promise<StoredObject>;
-  deleteObject(key: string): Promise<void>;
+  deleteObject(key: string, signal?: AbortSignal): Promise<void>;
   createSignedDownloadUrl(key: string, filename: string, ttlSeconds: number): Promise<string>;
   createSignedUploadUrl(key: string, contentType: string, ttlSeconds: number, sha256?: string): Promise<string>;
   healthCheck(): Promise<void>;
@@ -42,9 +42,9 @@ export class S3ObjectStorage implements ObjectStorageProvider {
     await this.client.send(new PutObjectCommand({ Bucket: this.options.bucket, Key: key, Body: body, ContentType: contentType }));
     return { key, contentType, sizeBytes: body.byteLength };
   }
-  async putFile(key: string, filePath: string, contentType: string): Promise<StoredObject> {
+  async putFile(key: string, filePath: string, contentType: string, signal?: AbortSignal): Promise<StoredObject> {
     const details = await stat(filePath);
-    await this.client.send(new PutObjectCommand({ Bucket: this.options.bucket, Key: key, Body: createReadStream(filePath), ContentType: contentType, ContentLength: details.size }));
+    await this.client.send(new PutObjectCommand({ Bucket: this.options.bucket, Key: key, Body: createReadStream(filePath), ContentType: contentType, ContentLength: details.size }), signal ? { abortSignal: signal } : {});
     return { key, contentType, sizeBytes: details.size };
   }
   async freezeUpload(key: string, destination: string, expected: StoredObject): Promise<StoredObject> {
@@ -74,7 +74,7 @@ export class S3ObjectStorage implements ObjectStorageProvider {
     const result = await this.client.send(new HeadObjectCommand({ Bucket: this.options.bucket, Key: key }));
     return { key, contentType: result.ContentType ?? 'application/octet-stream', sizeBytes: result.ContentLength ?? 0, ...(result.ETag?{etag:result.ETag}:{}) };
   }
-  async deleteObject(key: string): Promise<void> { await this.client.send(new DeleteObjectCommand({ Bucket: this.options.bucket, Key: key })); }
+  async deleteObject(key: string, signal?: AbortSignal): Promise<void> { await this.client.send(new DeleteObjectCommand({ Bucket: this.options.bucket, Key: key }), signal ? { abortSignal: signal } : {}); }
   async createSignedDownloadUrl(key: string, filename: string, ttlSeconds: number): Promise<string> {
     return getSignedUrl(this.signingClient, new GetObjectCommand({ Bucket: this.options.bucket, Key: key, ResponseContentDisposition: `attachment; filename="${filename.replaceAll('"','')}"` }), { expiresIn: ttlSeconds });
   }

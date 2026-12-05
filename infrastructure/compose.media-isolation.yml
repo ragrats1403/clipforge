@@ -1,0 +1,27 @@
+# Preparation only. Requires accepted native host runtime and a separately
+# authorized release. Adds no Docker socket, host network or public listener.
+services:
+  worker:
+    environment:
+      MEDIA_BROKER_URL: https://media-broker.internal:19443
+      MEDIA_BROKER_CA_FILE: /run/clipforge-media/ca.crt
+      MEDIA_BROKER_CERT_FILE: /run/clipforge-media/worker.crt
+      MEDIA_BROKER_KEY_FILE: /run/clipforge-media/worker.key
+    extra_hosts:
+      - media-broker.internal:host-gateway
+    volumes:
+      - type: bind
+        source: ${MEDIA_CLIENT_CA_PATH:?reviewed client CA file required}
+        target: /run/clipforge-media/ca.crt
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${MEDIA_CLIENT_CERT_PATH:?reviewed pinned worker certificate required}
+        target: /run/clipforge-media/worker.crt
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${MEDIA_CLIENT_KEY_PATH:?reviewed worker-readable private key required}
+        target: /run/clipforge-media/worker.key
+        read_only: true
+        bind: { create_host_path: false }

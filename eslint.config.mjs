@@ -9,5 +9,17 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-explicit-any': 'error'
     }
+  },
+  {
+    files: ['tests/native/**/*.{cjs,mjs}'],
+    languageOptions: {
+      globals: Object.fromEntries(['AbortController', 'AbortSignal', 'Buffer', 'clearTimeout',
+        'console', 'fetch', 'process', 'setImmediate', 'setTimeout'].map(name => [name, 'readonly']))
+    }
+  },
+  {
+    files: ['tests/native/**/*.cjs'],
+    languageOptions: { sourceType: 'commonjs', globals: { __dirname: 'readonly', __filename: 'readonly' } },
+    rules: { '@typescript-eslint/no-require-imports': 'off' }
   }
 );

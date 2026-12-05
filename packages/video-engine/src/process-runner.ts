@@ -13,6 +13,8 @@ export function abortActiveMediaProcesses(): void { for (const terminate of acti
 // This supervisor bounds lifecycle and captured output, not parser syscalls,
 // filesystem access, CPU time, address space or scratch-volume consumption.
 export async function runProcess(executable: string, args: string[], options: ProcessRunnerOptions): Promise<{ stdout: string; stderr: string }> {
+  if (process.env.NODE_ENV === 'production' && !(args.length === 1 && args[0] === '-version'))
+    throw Object.assign(new Error('Production media execution requires the isolated host runtime'), { code: 'MEDIA_ISOLATION_UNAVAILABLE' });
   if (options.signal?.aborted) throw new Error('Media process cancelled');
   const max = options.maxOutputBytes ?? 1_048_576;
   if (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs <= 0 || !Number.isSafeInteger(max) || max <= 0)

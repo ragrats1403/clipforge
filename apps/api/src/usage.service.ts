@@ -5,7 +5,7 @@ import {
   Prisma,
   type PrismaClient,
   type UsageMetric,
-  type WorkspaceRole,
+  type WorkspaceRole
 } from "@clip/database";
 import { DomainError } from "@clip/shared";
 import type { Principal } from "./security.js";
@@ -27,13 +27,13 @@ export function utcUsagePeriod(at = new Date()) {
   const start = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1));
   return {
     periodStart: start,
-    periodEnd: new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1)),
+    periodEnd: new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1))
   };
 }
 export function usageIdempotencyKey(
   metric: UsageMetric,
   sourceType: string,
-  sourceId: string,
+  sourceId: string
 ) {
   return createHash("sha256")
     .update(`${USAGE_ACCOUNTING_VERSION}|${metric}|${sourceType}|${sourceId}`)
@@ -46,7 +46,7 @@ export class UsageService {
   constructor(
     @Inject("PRISMA") private readonly db: PrismaClient,
     @Inject("CONFIG") private readonly config: AppConfig,
-    @Inject(CreditService) private readonly credits?: CreditService,
+    @Inject(CreditService) private readonly credits?: CreditService
   ) {}
   private defaults() {
     return {
@@ -55,23 +55,23 @@ export class UsageService {
       workflowRunsPerPeriod: BigInt(this.config.USAGE_WORKFLOW_RUNS_PER_PERIOD),
       finalClipsPerPeriod: BigInt(this.config.USAGE_FINAL_CLIPS_PER_PERIOD),
       finalOutputSecondsPerPeriod: BigInt(
-        this.config.USAGE_FINAL_OUTPUT_SECONDS_PER_PERIOD,
+        this.config.USAGE_FINAL_OUTPUT_SECONDS_PER_PERIOD
       ),
       editRenderSecondsPerPeriod: BigInt(
-        this.config.USAGE_EDIT_RENDER_SECONDS_PER_PERIOD,
+        this.config.USAGE_EDIT_RENDER_SECONDS_PER_PERIOD
       ),
       storageBytes: BigInt(this.config.USAGE_STORAGE_BYTES),
       maxConcurrentWorkflows: this.config.USAGE_MAX_CONCURRENT_WORKFLOWS,
-      maxSourceUploadBytes: BigInt(this.config.USAGE_MAX_SOURCE_UPLOAD_BYTES),
+      maxSourceUploadBytes: BigInt(this.config.USAGE_MAX_SOURCE_UPLOAD_BYTES)
     };
   }
   async member(p: Principal): Promise<WorkspaceRole> {
     const row = await this.db.workspaceMember.findFirst({
       where: {
         workspaceId: p.workspaceId,
-        user: { externalId: p.externalUserId },
+        user: { externalId: p.externalUserId }
       },
-      select: { role: true },
+      select: { role: true }
     });
     if (!row) throw new NotFoundException("Resource not found");
     return row.role;
@@ -83,7 +83,7 @@ export class UsageService {
     return tx.workspaceQuotaPolicy.upsert({
       where: { workspaceId },
       update: {},
-      create: { workspaceId, ...this.defaults() },
+      create: { workspaceId, ...this.defaults() }
     });
   }
   private async storageUsed(tx: Tx, workspaceId: string) {
@@ -92,20 +92,20 @@ export class UsageService {
         where: {
           workspaceId,
           status: { not: "DELETED" },
-          sizeBytes: { not: null },
+          sizeBytes: { not: null }
         },
-        _sum: { sizeBytes: true },
+        _sum: { sizeBytes: true }
       }),
       tx.artifact.aggregate({
         where: { workspaceId },
-        _sum: { sizeBytes: true },
-      }),
+        _sum: { sizeBytes: true }
+      })
     ]);
     return (sources._sum.sizeBytes ?? 0n) + (artifacts._sum.sizeBytes ?? 0n);
   }
   private limit(
     policy: Awaited<ReturnType<UsageService["policy"]>>,
-    metric: UsageMetric,
+    metric: UsageMetric
   ) {
     return metric === "VIDEO_SECONDS_PROCESSED"
       ? policy.videoSecondsPerPeriod
@@ -127,7 +127,7 @@ export class UsageService {
       finalOutputSeconds: bigint;
       editRenderSeconds: bigint;
     } | null,
-    metric: UsageMetric,
+    metric: UsageMetric
   ) {
     if (metric === "VIDEO_SECONDS_PROCESSED")
       return period?.videoSecondsProcessed ?? 0n;
@@ -146,15 +146,15 @@ export class UsageService {
       { periodStart, periodEnd } = utcUsagePeriod(now),
       policy = await this.policy(tx, workspaceId),
       period = await tx.workspaceUsagePeriod.findUnique({
-        where: { workspaceId_periodStart: { workspaceId, periodStart } },
+        where: { workspaceId_periodStart: { workspaceId, periodStart } }
       });
     await tx.usageReservation.updateMany({
       where: { workspaceId, status: "ACTIVE", expiresAt: { lte: now } },
-      data: { status: "EXPIRED", releasedAt: now },
+      data: { status: "EXPIRED", releasedAt: now }
     });
     for (const input of inputs) {
       const existing = await tx.usageReservation.findUnique({
-        where: { idempotencyKey: input.idempotencyKey },
+        where: { idempotencyKey: input.idempotencyKey }
       });
       if (existing) continue;
       const used =
@@ -165,7 +165,7 @@ export class UsageService {
           (
             await tx.usageReservation.aggregate({
               where: { workspaceId, metric: input.metric, status: "ACTIVE" },
-              _sum: { quantity: true },
+              _sum: { quantity: true }
             })
           )._sum.quantity ?? 0n,
         limit = this.limit(policy, input.metric);
@@ -184,14 +184,14 @@ export class UsageService {
               ? limit - used - reserved
               : 0n
             ).toString(),
-            periodEnd: periodEnd.toISOString(),
-          },
+            periodEnd: periodEnd.toISOString()
+          }
         );
       await tx.usageReservation.create({ data: { workspaceId, ...input } });
     }
   }
   async reserveUpload(workspaceId: string, assetId: string, bytes: bigint) {
-    return this.db.$transaction(async (tx) => {
+    return this.db.$transaction(async tx => {
       await this.lock(tx, workspaceId);
       const policy = await this.policy(tx, workspaceId);
       if (
@@ -205,8 +205,8 @@ export class UsageService {
           {
             metric: "MAX_SOURCE_UPLOAD_BYTES",
             requested: bytes.toString(),
-            limit: policy.maxSourceUploadBytes.toString(),
-          },
+            limit: policy.maxSourceUploadBytes.toString()
+          }
         );
       await this.reserve(tx, workspaceId, [
         {
@@ -216,15 +216,14 @@ export class UsageService {
           sourceId: assetId,
           idempotencyKey: `upload:${assetId}`,
           expiresAt: new Date(
-            Date.now() +
-              this.config.USAGE_UPLOAD_RESERVATION_TTL_SECONDS * 1000,
-          ),
-        },
+            Date.now() + this.config.USAGE_UPLOAD_RESERVATION_TTL_SECONDS * 1000
+          )
+        }
       ]);
     });
   }
   async reserveImport(workspaceId: string, importId: string, bytes: bigint) {
-    return this.db.$transaction(async (tx) => {
+    return this.db.$transaction(async tx => {
       await this.lock(tx, workspaceId);
       const policy = await this.policy(tx, workspaceId);
       // A URL import has no trustworthy size before the worker connects. Reserve
@@ -247,10 +246,9 @@ export class UsageService {
           sourceId: importId,
           idempotencyKey: `url-import:${importId}`,
           expiresAt: new Date(
-            Date.now() +
-              this.config.USAGE_UPLOAD_RESERVATION_TTL_SECONDS * 1000,
-          ),
-        },
+            Date.now() + this.config.USAGE_UPLOAD_RESERVATION_TTL_SECONDS * 1000
+          )
+        }
       ]);
       return effectiveBytes;
     });
@@ -258,24 +256,24 @@ export class UsageService {
   async releaseSource(
     sourceType: string,
     sourceId: string,
-    status: "RELEASED" | "EXPIRED" = "RELEASED",
+    status: "RELEASED" | "EXPIRED" = "RELEASED"
   ) {
     await this.db.usageReservation.updateMany({
       where: { sourceType, sourceId, status: "ACTIVE" },
-      data: { status, releasedAt: new Date() },
+      data: { status, releasedAt: new Date() }
     });
     await this.credits?.release(sourceType, sourceId);
   }
   async settleUpload(assetId: string, actualBytes: bigint) {
     await this.db.usageReservation.updateMany({
       where: { sourceType: "VIDEO_ASSET", sourceId: assetId, status: "ACTIVE" },
-      data: { status: "SETTLED", quantity: actualBytes, settledAt: new Date() },
+      data: { status: "SETTLED", quantity: actualBytes, settledAt: new Date() }
     });
   }
   async settleWorkflow(runId: string) {
-    await this.db.$transaction(async (tx) => {
+    await this.db.$transaction(async tx => {
       const run = await tx.projectWorkflowRun.findUnique({
-        where: { id: runId },
+        where: { id: runId }
       });
       if (!run) return;
       await this.lock(tx, run.workspaceId);
@@ -283,8 +281,8 @@ export class UsageService {
         where: {
           sourceType: "PROJECT_WORKFLOW_RUN",
           sourceId: runId,
-          status: "ACTIVE",
-        },
+          status: "ACTIVE"
+        }
       });
       for (const reservation of reservations) {
         await this.meter(
@@ -293,30 +291,30 @@ export class UsageService {
           reservation.metric,
           reservation.quantity,
           "PROJECT_WORKFLOW_RUN",
-          runId,
+          runId
         );
         await tx.usageReservation.update({
           where: { id: reservation.id },
-          data: { status: "SETTLED", settledAt: new Date() },
+          data: { status: "SETTLED", settledAt: new Date() }
         });
       }
     });
     await this.credits?.settle("PROJECT_WORKFLOW_RUN", runId);
   }
   async ensureWorkflowDuration(runId: string) {
-    await this.db.$transaction(async (tx) => {
+    await this.db.$transaction(async tx => {
       const run = await tx.projectWorkflowRun.findUniqueOrThrow({
-          where: { id: runId },
+          where: { id: runId }
         }),
         metadata = await tx.mediaMetadata.findFirst({
           where: { videoAssetId: run.sourceVideoAssetId },
-          orderBy: { createdAt: "desc" },
+          orderBy: { createdAt: "desc" }
         });
       if (!metadata || metadata.durationMs <= 0n)
         throw new DomainError(
           "PROJECT_SOURCE_NOT_PROCESSABLE",
           "Verified source duration is unavailable",
-          409,
+          409
         );
       await this.reserve(tx, run.workspaceId, [
         {
@@ -327,9 +325,9 @@ export class UsageService {
           idempotencyKey: `workflow:${runId}:seconds`,
           expiresAt: new Date(
             Date.now() +
-              this.config.USAGE_WORKFLOW_RESERVATION_TTL_SECONDS * 1000,
-          ),
-        },
+              this.config.USAGE_WORKFLOW_RESERVATION_TTL_SECONDS * 1000
+          )
+        }
       ]);
     });
   }
@@ -337,9 +335,9 @@ export class UsageService {
     workspaceId: string,
     workflowClipId: string,
     enhancedCompositionSetId: string,
-    durationMs: number,
+    durationMs: number
   ) {
-    await this.db.$transaction(async (tx) => {
+    await this.db.$transaction(async tx => {
       await this.lock(tx, workspaceId);
       await this.meter(
         tx,
@@ -347,7 +345,7 @@ export class UsageService {
         "FINAL_CLIPS_GENERATED",
         1n,
         "PROJECT_WORKFLOW_CLIP",
-        workflowClipId,
+        workflowClipId
       );
       await this.meter(
         tx,
@@ -355,16 +353,16 @@ export class UsageService {
         "FINAL_OUTPUT_SECONDS",
         BigInt(Math.ceil(durationMs / 1000)),
         "ENHANCED_COMPOSITION_SET",
-        enhancedCompositionSetId,
+        enhancedCompositionSetId
       );
     });
   }
   async settleEditRender(
     workspaceId: string,
     renderId: string,
-    durationMs: number,
+    durationMs: number
   ) {
-    await this.db.$transaction(async (tx) => {
+    await this.db.$transaction(async tx => {
       await this.lock(tx, workspaceId);
       await this.meter(
         tx,
@@ -372,15 +370,15 @@ export class UsageService {
         "EDIT_RENDER_SECONDS",
         BigInt(Math.ceil(durationMs / 1000)),
         "CLIP_EDIT_RENDER",
-        renderId,
+        renderId
       );
       await tx.usageReservation.updateMany({
         where: {
           sourceType: "CLIP_EDIT_RENDER",
           sourceId: renderId,
-          status: "ACTIVE",
+          status: "ACTIVE"
         },
-        data: { status: "SETTLED", settledAt: new Date() },
+        data: { status: "SETTLED", settledAt: new Date() }
       });
     });
     await this.credits?.settle("CLIP_EDIT_RENDER", renderId);
@@ -391,7 +389,7 @@ export class UsageService {
     metric: UsageMetric,
     quantity: bigint,
     sourceType: string,
-    sourceId: string,
+    sourceId: string
   ) {
     const now = new Date(),
       { periodStart, periodEnd } = utcUsagePeriod(now),
@@ -413,10 +411,10 @@ export class UsageService {
             sourceId,
             idempotencyKey,
             accountingVersion: USAGE_ACCOUNTING_VERSION,
-            occurredAt: now,
-          },
+            occurredAt: now
+          }
         ],
-        skipDuplicates: true,
+        skipDuplicates: true
       });
     if (!inserted.count) return false;
     if (metric !== "STORAGE_BYTES") {
@@ -444,9 +442,9 @@ export class UsageService {
                 ? { finalClipsGenerated: quantity }
                 : metric === "FINAL_OUTPUT_SECONDS"
                   ? { finalOutputSeconds: quantity }
-                  : { editRenderSeconds: quantity }),
+                  : { editRenderSeconds: quantity })
         },
-        update: data,
+        update: data
       });
     }
     return true;
@@ -458,29 +456,28 @@ export class UsageService {
     return this.read(p.workspaceId);
   }
   async read(workspaceId: string) {
-    return this.db.$transaction(async (tx) => {
+    return this.db.$transaction(async tx => {
       await this.lock(tx, workspaceId);
       const now = new Date(),
         { periodStart, periodEnd } = utcUsagePeriod(now),
         policy = await this.policy(tx, workspaceId),
         period = await tx.workspaceUsagePeriod.findUnique({
-          where: { workspaceId_periodStart: { workspaceId, periodStart } },
+          where: { workspaceId_periodStart: { workspaceId, periodStart } }
         }),
         storage = await this.storageUsed(tx, workspaceId),
         reservedRows = await tx.usageReservation.groupBy({
           by: ["metric"],
           where: { workspaceId, status: "ACTIVE", expiresAt: { gt: now } },
-          _sum: { quantity: true },
+          _sum: { quantity: true }
         }),
         active = await tx.projectWorkflowRun.count({
           where: {
             workspaceId,
-            status: { in: ["QUEUED", "RUNNING", "WAITING"] },
-          },
+            status: { in: ["QUEUED", "RUNNING", "WAITING"] }
+          }
         });
       const reserved = (metric: UsageMetric) =>
-          reservedRows.find((row) => row.metric === metric)?._sum.quantity ??
-          0n,
+          reservedRows.find(row => row.metric === metric)?._sum.quantity ?? 0n,
         entry = (metric: UsageMetric, used: bigint, limit: bigint | null) => ({
           used: used.toString(),
           reserved: reserved(metric).toString(),
@@ -491,7 +488,7 @@ export class UsageService {
               : (limit > used + reserved(metric)
                   ? limit - used - reserved(metric)
                   : 0n
-                ).toString(),
+                ).toString()
         });
       return {
         accountingVersion: USAGE_ACCOUNTING_VERSION,
@@ -501,34 +498,34 @@ export class UsageService {
           videoSecondsProcessed: entry(
             "VIDEO_SECONDS_PROCESSED",
             period?.videoSecondsProcessed ?? 0n,
-            policy.videoSecondsPerPeriod,
+            policy.videoSecondsPerPeriod
           ),
           workflowRuns: entry(
             "WORKFLOW_RUNS",
             period?.workflowRuns ?? 0n,
-            policy.workflowRunsPerPeriod,
+            policy.workflowRunsPerPeriod
           ),
           finalClipsGenerated: entry(
             "FINAL_CLIPS_GENERATED",
             period?.finalClipsGenerated ?? 0n,
-            policy.finalClipsPerPeriod,
+            policy.finalClipsPerPeriod
           ),
           finalOutputSeconds: entry(
             "FINAL_OUTPUT_SECONDS",
             period?.finalOutputSeconds ?? 0n,
-            policy.finalOutputSecondsPerPeriod,
+            policy.finalOutputSecondsPerPeriod
           ),
           editRenderSeconds: entry(
             "EDIT_RENDER_SECONDS",
             period?.editRenderSeconds ?? 0n,
-            policy.editRenderSecondsPerPeriod,
+            policy.editRenderSecondsPerPeriod
           ),
-          storageBytes: entry("STORAGE_BYTES", storage, policy.storageBytes),
+          storageBytes: entry("STORAGE_BYTES", storage, policy.storageBytes)
         },
         activeWorkflows: active,
         maxConcurrentWorkflows: policy.maxConcurrentWorkflows,
         maxSourceUploadBytes: value(policy.maxSourceUploadBytes),
-        policyVersion: policy.policyVersion,
+        policyVersion: policy.policyVersion
       };
     });
   }
@@ -540,32 +537,32 @@ export class UsageService {
       .findMany({
         where: { workspaceId: p.workspaceId },
         orderBy: { periodStart: "desc" },
-        take: Math.min(Math.max(limit, 1), 24),
+        take: Math.min(Math.max(limit, 1), 24)
       })
-      .then((rows) =>
-        rows.map((row) =>
+      .then(rows =>
+        rows.map(row =>
           JSON.parse(
             JSON.stringify(row, (_k, v) =>
-              typeof v === "bigint" ? v.toString() : v,
-            ),
-          ),
-        ),
+              typeof v === "bigint" ? v.toString() : v
+            )
+          )
+        )
       );
   }
   async reconcile() {
     const now = new Date(),
       expired = await this.db.usageReservation.findMany({
         where: { status: "ACTIVE", expiresAt: { lte: now } },
-        take: 100,
+        take: 100
       });
     for (const row of expired) {
       if (row.sourceType === "PROJECT_WORKFLOW_RUN") {
         const run = await this.db.projectWorkflowRun.findUnique({
-            where: { id: row.sourceId },
+            where: { id: row.sourceId }
           }),
           asset = run
             ? await this.db.videoAsset.findUnique({
-                where: { id: run.sourceVideoAssetId },
+                where: { id: run.sourceVideoAssetId }
               })
             : null;
         if (run && asset?.status === "READY") await this.settleWorkflow(run.id);

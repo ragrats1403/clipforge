@@ -1,0 +1,11 @@
+{
+  "host": "127.0.0.1",
+  "port": 9443,
+  "ca": "/etc/clipforge-media/tls/ca.crt",
+  "cert": "/etc/clipforge-media/tls/broker.crt",
+  "key": "/etc/clipforge-media/tls/broker.key",
+  "policy": "/etc/clipforge-media/runtime.json",
+  "runtimeScript": "/opt/clipforge-host/workers/media-isolation/runtime.py",
+  "stagingRoot": "/var/lib/clipforge-media-stage",
+  "peers": [{ "fingerprint": "REQUIRED_SHA256_CLIENT_CERTIFICATE_FINGERPRINT", "workerId": "REQUIRED_WORKER_ID" }]
+}

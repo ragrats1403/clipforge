@@ -296,3 +296,91 @@ historical-work commit is authorized.
 Prior uncommitted S1/cloud documents, release receipts and diagnosis remain
 preserved. Ignored S2A logs, discovery manifests, scans and preservation receipts
 are under `.deploy-test-security-s2a/` and are not part of these commits.
+
+
+## Approved push and hosted CI verification — 2026-10-28
+
+Both reviewed commits were pushed normally, without rewriting history:
+`2616716fc8f1d2c8cffb1e2c18fa7cb32cdcd86c` followed by
+`9c379bc7891208bcd335a2b999120154f1f650da`. Authenticated GitHub REST
+confirmed the repository PRIVATE before and after the push. Local and remote
+`main` match the latter full SHA. Parent relationships match approved remote base
+`9f2920162cd1902cb7cd078989af2b8aa20890dd`; exactly the 14 paths in the
+manifest above were included. All 19 original inventoried file hashes still match,
+including the two deliberately promoted parser files. Existing unrelated dirty
+work remains preserved. Final two-commit Gitleaks scan covered 54.30 KB with no
+leaks; `git diff --check <base> HEAD` passed. No third commit was created.
+
+Hosted workflow: [CI run 40665935741](https://github.com/ragrats1403/clipforge/actions/runs/40665935741),
+standard push event, attempt 1, **SUCCESS**. Run started 09:39:22 UTC and completed
+09:46:09 UTC: **6m47s**. Validate job ran 09:39:26–09:46:08 UTC (**6m42s**).
+The workflow used Ubuntu 24.04, Node 24.10.0, lockfile installation and job-owned
+disposable Compose resources. Cleanup completed successfully.
+
+| Hosted check | Actual result |
+|---|---|
+| Prisma generation / validation | PASS |
+| TypeScript / ESLint | PASS / PASS |
+| Maintained unit suite (`pnpm test`) | **660 passed, 0 failed, 0 skipped; 49/49 files**, 17.44s |
+| Unit discovery path parity | Exact 49-path match against reviewed tracked manifest; no missing/extra paths |
+| Full isolated integration suite (`pnpm test:integration`) | **193 passed, 0 failed, 10 intentional skips; 35 files (31 passed/4 wholly skipped)**, 226.91s |
+| Production applications and shared packages (`pnpm build`) | PASS: Web, API, Worker and shared packages |
+| Unhandled rejection/error markers in complete hosted job log | **0** |
+
+Hosted dedicated coverage includes upload integrity **15/15**, storage compatibility
+**5/5**, bounded-storage unit **6/6**, discovery **2/2**, retained telemetry parser
+**34/34**, URL-import integration **3/3**, media-ingestion **6/6**, security
+concurrency **22/22**, authentication-abuse **9/9**, auth integration **7/7**, MFA
+**2/2**, GHCR release-policy unit **44/44** and registry-transfer unit **18/18**.
+Other maintained authentication, SSRF, billing, isolation, staging and release-lock
+regressions ran within the complete unfiltered maintained suites. These are source
+and deterministic test results, not fresh cloud/browser/real-provider acceptance.
+
+The ten intentional skips are semantic-ranking real provider (2), transcription
+real provider (2), reframe real provider (4), final-selection real provider (1),
+and the provider-opt-in reframe case (1). No unexpected skips or suite failures
+were found. The earlier count discrepancy is reconciled: 647 local minus 34
+then-local-only parser cases plus 5 maintained root cases = 618 previously hosted;
+618 + 34 promoted + 2 discovery + 6 storage = 660 now hosted. Actual Linux output
+lists exactly the same 49 paths as the final Windows discovery manifest; ignored
+historical audit snapshots were not collected. No failing assertions were removed.
+
+### Release impact and preserved cloud state
+
+Dependency inspection confirms API and Worker import changed shared/storage
+packages and changed service/producer/consumer code; their Dockerfiles deploy
+those compiled runtime packages. **Rebuild clip-api and clip-worker** in a future
+separately approved release. Web depends only on Next/React and has no changed
+runtime import; migrate deploys unchanged database schema/tooling. **Retain Web
+and migrate digests** for this scope. Full-source Docker build contexts alone do
+not imply every runtime image needs replacement. Current verified mixed GHCR/GAR
+release locks and rollback receipts are unchanged. **S1 and S2A are source-tested,
+NOT DEPLOYED**. No image build/publication/transfer or deployment was triggered.
+
+Read-only Google Console verification at 09:40:35 UTC confirmed staging VM
+`clipforge-staging`, zone `us-central1-a`, instance ID `1495688738560510510`,
+**Stopped (TERMINATED)**. Its original named boot disk remains attached: **100 GB,
+Standard persistent disk, Keep disk**. No Start/SSH/cloud mutation occurred.
+No database, Stripe, MFA policy, IAM, networking or staging-volume changes occurred.
+Historical benchmark recovery remains closed INCONCLUSIVE.
+
+Remaining limitations above still apply: finalized private key is not WORM;
+legacy ingestion jobs without v1 identity fail closed; large-copy transaction
+latency/concurrency, orphan/pending-object cleanup and storage headroom require
+separate review; optional checksum-header browser CORS has not been exercised.
+No newly demonstrated P0 is established. High-priority open findings remain
+untrusted-media parser protocol/filesystem/egress/resource isolation and production
+dependency advisory applicability/compatible upgrades; browser CSP/no-store policy
+and wider image/OS/AI scanning remain outstanding. Public beta is **NOT READY**.
+
+Evidence retained locally (ignored): `remote-ci-status.json`,
+`remote-job-122740295704.log`, `remote-unit-paths.json`, `remote-inventory.json`,
+`cloud-readonly-receipt.json`, `prepush-gitleaks.json` under
+`.deploy-test-security-s2a/`. Commands: exact commit/parent/path/hash verification;
+`git diff --check 9f2920162cd1902cb7cd078989af2b8aa20890dd HEAD`;
+Gitleaks over that base-to-HEAD range; `git push origin main`;
+`git ls-remote origin refs/heads/main`; authenticated read-only GitHub run/job/log
+retrieval and exact unit-path reconciliation. Credentials were kept in memory,
+not saved or printed. This report append is **local and uncommitted/unpushed**.
+Only `docs/SECURITY_REMEDIATION_S2A.md` was modified after the approved push;
+ignored verification helpers/receipts are not release source. No S2B work begun.

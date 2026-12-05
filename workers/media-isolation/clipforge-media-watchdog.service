@@ -1,0 +1,24 @@
+[Unit]
+Description=ClipForge independent media execution watchdog
+After=network.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/bin/python3 -B /opt/clipforge-host/workers/media-isolation/runtime.py watchdog --config /etc/clipforge-media/runtime.json
+Restart=always
+RestartSec=1
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/clipforge-media
+ProtectKernelTunables=true
+ProtectKernelModules=true
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

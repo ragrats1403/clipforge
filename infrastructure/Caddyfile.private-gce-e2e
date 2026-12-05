@@ -1,0 +1,19 @@
+# Reach this private container through pinned IAP SSH local forwarding, never public ports.
+https://clipforge-staging.internal {
+  tls /run/private-e2e-tls/frontend.crt /run/private-e2e-tls/frontend.key
+  encode zstd gzip
+  # Preserve deny-before-proxy ordering; Caddy otherwise sorts directives.
+  route {
+    @private path /api/metrics /api/metrics/* /api/openapi /api/openapi/*
+    respond @private 404
+    handle_path /api/* {
+      reverse_proxy api:3001
+    }
+    handle /{$S3_BUCKET}/* {
+      reverse_proxy minio:9000
+    }
+    handle {
+      reverse_proxy web:3000
+    }
+  }
+}

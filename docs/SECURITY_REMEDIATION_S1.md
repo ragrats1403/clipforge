@@ -284,3 +284,155 @@ The local working tree retains the earlier uncommitted documents/receipts/parser
 work for separate review; it is intentionally not represented as globally clean.
 Ignored S1 test logs, secret-scan receipts and preservation inventory are under
 `.deploy-test-security-audit/`; historical files in that directory remain intact.
+
+
+## Approved two-commit push and hosted CI - 2026-10-28
+
+This section supersedes the earlier local-only/no-push checkpoint. The approved
+chain was pushed normally, without force, amendment, squash or rebase:
+
+1. `7a620e8d88642f940465d6eee5ae6412424f60a8` - authentication, nine files.
+2. `9f2920162cd1902cb7cd078989af2b8aa20890dd` - SSRF/report, seven files.
+
+Parent base: `9ff656bf016e9a1db8bf3b8afa428a8898c8ac9f`. Exactly two commits and
+16 paths matched the manifest above. Local and remote main both resolve to the
+second SHA. Both commits are independently visible through GitHub's API. Repository
+`ragrats1403/clipforge` remains PRIVATE (authenticated browser and API verification).
+Pre-push diff validation and Gitleaks over the exact two-commit range passed with
+no leaks; no credentials, media, model files or customer records were added.
+All 18 prior inventoried files matched their existing SHA-256 values before push.
+No earlier uncommitted document/evidence/parser work was included in these commits.
+
+### Actual GitHub-hosted execution
+
+[CI #14](https://github.com/ragrats1403/clipforge/actions/runs/40656421455)
+ran automatically from `push`, attempt 1, on the exact second SHA. Result:
+**SUCCESS**. No manual workflow was dispatched or rerun.
+
+- Started 2026-10-28 16:23:21 Asia/Shanghai (08:23:21 UTC).
+- Completed 16:28:32 Asia/Shanghai (08:28:32 UTC, run completion/update timestamp).
+- GitHub UI total duration: **5m 11s**; validate job: **5m 5s**.
+- Prisma validation, TypeScript and ESLint: PASS.
+- Maintained unit command `pnpm test`: **618 passed, 0 failed, 0 skipped**,
+  46 files; Vitest duration 10.08s.
+- Full isolated integration: **177 passed, 0 failed, 10 intentional skips**,
+  187 tests across 34 files (30 passed/4 skipped files); duration 156.86s.
+- Production builds: Web, API, Worker and maintained shared packages PASS.
+- Disposable CI dependency cleanup and post-job steps: PASS.
+- No unhandled-rejection marker in the downloaded complete job log; no suite
+  failure or unexpected skip. Real provider opt-ins remained disabled as intended.
+
+The hosted 618 count is not the local 647 count: the preserved, uncommitted
+`tests/unit/semantic-telemetry.test.ts` contributes 34 tests locally and was not
+pushed. Standard `pnpm test` additionally runs five tests in
+`tests/composition-engine.test.ts`, outside the locally selected `tests/unit`
+directory. Formula: 647 - 34 + 5 = 618. This is a selection/source inventory
+difference, not a hidden skip or regression.
+
+Hosted log evidence for the required controls:
+
+| Control | Executed hosted files | Result |
+|---|---|---|
+| Atomic throttling/backend failure behavior | `tests/unit/auth-rate-limit.test.ts` | 8 passed |
+| Actual distributed limits/cooldown/expiry/recovery | `tests/integration/auth-abuse.test.ts` | 9 passed |
+| Forwarded-header trust boundary | `tests/unit/auth-proxy.test.ts` | 2 passed |
+| Production auth/Origin entry guards | `tests/unit/auth-security.test.ts` | 4 passed |
+| MFA challenge/session/revocation concurrency | `tests/integration/security-concurrency.test.ts` | 22 passed |
+| Auth/reset/session persistence | `tests/integration/auth.test.ts` | 7 passed |
+| Enrollment/replay/recovery | `tests/integration/mfa.test.ts` | 2 passed |
+| Rotation race with legitimate cooldown | `tests/integration/mfa-key-rotation.test.ts` | 3 passed |
+| SSRF address normalization and policy | `tests/unit/url-import.test.ts` | 61 passed |
+| DNS pinning/redirects/peer handling/timeouts/bytes | `tests/unit/url-download.test.ts` | 18 passed |
+| Durable URL ingestion | `tests/integration/url-import.test.ts` | 3 passed |
+| Existing media ingestion | `tests/integration/media-ingestion.test.ts` | 6 passed |
+| Private-staging Mailpit policy | `tests/unit/private-staging-mail.test.ts` | 28 passed |
+| GHCR policy / selective release / registry transfer | `ghcr-release-policy`, `selective-release`, `registry-transfer` unit files | 44 / 38 / 18 passed |
+| Mixed release lock / Google staging configuration | `private-mail-release-lock`, `google-staging-safety` unit files | 11 / 31 passed |
+
+These file counts overlap the totals; do not add them as extra test executions.
+The ten integration skips are the previously documented opt-in provider cases.
+Browser acceptance, live AI/Stripe tests and deployed-image acceptance did not run.
+A non-fatal GitHub annotation reports pinned checkout/setup-node/pnpm actions
+originally targeting Node 20 are now forced onto the Node 24 action runtime.
+Application/toolchain checks passed; review audited action-version maintenance
+separately rather than changing this approved push.
+
+### Security and deployment implications
+
+Source review and hosted regression preserve atomic independent limits, bounded
+TTL/cooldown and expiry recovery, fail-closed Redis handling, MFA replay/revocation
+and existing generic login/reset responses. The documented registration enumeration
+finding remains open; no claim of new universal non-enumeration is made. The
+one-controlled-proxy-hop requirement remains essential; account/global budgets do
+not rely solely on IP. SSRF address/DNS/redirect/peer and size/time boundaries passed
+without contacting metadata services or permitting private-address exceptions.
+
+Actual build dependency graph confirms **clip-api and clip-worker require rebuild**:
+API includes the new limiter/controllers and @clip/shared; Worker includes the
+changed downloader and @clip/shared. Web has no runtime dependency/import of these
+modules; migrate packages only unchanged database/Prisma dependencies. Their prior
+digests can be retained for S1. The API/Worker Docker build stage building all
+workspaces does not mean all four runtime images need replacement.
+
+Future release sequence, separately authorized and NOT executed:
+
+1. Manual `docker-publish.yml` with `image=api-worker` and
+   `approved_source_revision=9f2920162cd1902cb7cd078989af2b8aa20890dd`.
+   Preserve actor/private-source/successful-CI gates; no mutable latest tag.
+2. Verify both private packages, source revision, Linux AMD64 manifests, immutable
+   digests, authenticated digest pulls and registry sizes. Complete manual
+   repository-association/Actions-access review against those exact new digests;
+   missing REST association is inconclusive, never automatic approval.
+3. Prepare a new mixed-revision release lock and matching reviewed evidence/checksum.
+   Retain existing Web/migrate images and per-image source identities. Review/push
+   that lock only under separate approval; do not repurpose old receipts.
+4. Authorize the private GAR transfer with `image_selection=api-worker`, exact new
+   lock/evidence inputs and reviewed workflow revision. Verify destination content,
+   digest preservation, AMD64 identity and private access independently.
+5. Prepare a deployment lock only after transfer verification. Retain the previous
+   complete mixed release as rollback. A cloud runtime session and smoke acceptance
+   require separate approval; no database migration/down-migration is involved.
+
+Unchanged rollback/release references remain in
+`infrastructure/releases/private-mail-api-worker.lock.json` and its GAR receipt:
+
+| Image | Preserved immutable digest |
+|---|---|
+| Web | `sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946` |
+| API | `sha256:5d0da5298047482243f40643ff4870e9285e7c90c0049eb1602cdbf013eaa80a` |
+| Worker | `sha256:f5a878316a9dfe35c486f2929722209c3ee7110a4184bbb61f0d2bfe38da2947` |
+| Migrate | `sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2` |
+
+No registry reads/pulls or package mutations were needed in this push task; the
+values above are preserved locked evidence, not a new live registry acceptance.
+GitHub API lists only the automatic CI run for the approved tip. No publication,
+transfer, deployment or benchmark workflow was triggered. Infrastructure/release
+files and Qwen3:4B profile are unchanged from the approved base.
+
+### Read-only cloud confirmation and open work
+
+Google Console in project `inspiring-tower-423517-i6` shows only the original
+`clipforge-staging`, us-central1-a, instance ID `1495688738560510510`, **Stopped**
+(the Compute Engine TERMINATED state). Instance details retain the attached
+100 GB Standard persistent boot disk with **Keep disk**. This is a current console
+identity/status/attachment check, not filesystem integrity verification. No SSH,
+cloud command, VM start, application operation, resource creation/deletion, IAM,
+billing or networking change was performed. Historical diagnostics remain closed
+and INCONCLUSIVE; the disk was not opened to revisit them.
+
+**S1 hosted CI: PASS. S1 fixes remain NOT DEPLOYED. Public beta: NOT READY.**
+Separate remaining work: media-process sandboxing, browser policies/no-store,
+dependency advisory reachability/patch triage, immutable finalized uploads and
+fresh authorized staging acceptance. No P0 exploit is newly established. High
+priority unresolved findings and undeployed protections remain; passing CI is not
+public-beta approval. Recommend a separately scoped security follow-up/release
+review; no S2 or cloud milestone was started automatically.
+
+Only `docs/SECURITY_REMEDIATION_S1.md` was edited after the approved push, locally
+and uncommitted. Ignored evidence under `.deploy-test-security-audit/`:
+`s1-prepush-gitleaks.json`, `s1-remote-ci.py`, `s1-remote-ci-status.json`,
+`s1-remote-poll.txt`, `s1-remote-final-fetch.txt`,
+`s1-remote-job-122708434375.log`, `s1-remote-inventory.json`,
+`s1-remote-inventory-fetch.txt`, `s1-cloud-readonly-receipt.json`,
+`s1-remote-ci-success.png`, and final document-scan/preservation receipts.
+No additional commit or push. Separate approval is required before any publication.

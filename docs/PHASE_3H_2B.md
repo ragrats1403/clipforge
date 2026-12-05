@@ -1,5 +1,85 @@
 # Phase3H.2B — Cloud configuration and local release preparation
 
+## Approved push — remote standard CI PASS, 2026-10-25
+
+This local-only receipt supersedes the historical unpushed status below. The three
+approved commits were pushed normally to private `ragrats1403/clipforge/main`,
+without amendment, rebase, squash, force or extra commits:
+
+| Commit | Reviewed scope |
+|---|---|
+| `20ffcaf84059e52c9ee35bcea3ad29c890022534` |Prior GHCR release receipts,1file|
+| `d39046e4f6dfccf8288ceb7cbd43b691883a3de6` |CPU benchmark evidence/helpers,4files|
+| `7af916dc75b7911a0122215b99de346bcc1f7149` |Cloud deployment preparation,13files|
+
+Preflight verified clean local `main`, intended HTTPS origin, exact parent chain
+from `7d39f98d19874dc97a133ab2e5c0190950d74e04`, all18 reviewed paths against the
+prepared manifest and no extra commits. GitHub REST and Git agreed on the remote
+base before push, then on final SHA `7af916dc75b7911a0122215b99de346bcc1f7149`.
+GitHub REST confirmed Private and independently returned all three exact commits,
+parents and1/4/13file manifests after push. The GitHub connector returned404 for
+this private repo, so sanitized read-only REST checks reused the existing Git
+credential in memory. No PAT or broader credential scope was created.
+
+Final diff checks passed. Gitleaks re-audited18text files (247,342bytes): zero
+unexpected/actual secret findings; the one existing public API-image SHA-tag false
+positive remains explicitly reviewed, not represented as a clean raw scan. No
+media/model weights/backups, actual env, cookies or credentials were included.
+The release evidence checksum and four application digests remain unchanged.
+The active local staging worker still reports `SEMANTIC_MODEL=qwen3:8b`; local
+Ollama reports its verified `500a1f06…2b8b41` manifest. Generic development env
+placeholders were not mistaken for the active real-AI overlay. Optional cloud4B
+was not activated and no environment file/service/data was changed.
+
+[Hosted standard CI run40151568368](https://github.com/ragrats1403/clipforge/actions/runs/40151568368)
+completed **SUCCESS** for the final approved SHA. Duration **5m38s**, from
+01:40:37 to01:46:15 UTC /09:40:37–09:46:15 Asia/Shanghai on2026-10-25.
+[Validate job121044003124](https://github.com/ragrats1403/clipforge/actions/runs/40151568368/job/121044003124)
+ran5m34s. Evidence comes from completed hosted steps and actual downloaded logs.
+
+| Hosted check | Actual result |
+|---|---|
+| Prisma generation/schema validation |PASS; schema reported valid|
+| TypeScript |PASS,30s step|
+| ESLint |PASS,7s step|
+| Entire unit suite |443passed,0failed/skipped;40files;15.01s Vitest|
+| GHCR release-policy regression |44passed,136ms; included in443|
+| Google staging safety |26passed,33ms; included in443|
+| Optional cloud model-profile checks |34passed,13ms; included in443|
+| CPU benchmark isolation/helper tests |10passed,22ms; included in443; no actual inference|
+| Full isolated Linux integration |168passed,0failed,10intentional skips;29passed/4skipped files;159.68s Vitest,164s step|
+| MFA security-concurrency file |22passed,2237ms; included in168|
+| Production application/shared-package builds |PASS,48s step; Web/API/jobs worker and shared packages completed|
+| Job-owned dependency cleanup |PASS|
+| Unhandled promise rejections / unexpected skips |None reported|
+
+The10opt-in skips are2semantic real-provider,2transcription real-provider,
+4real reframe-provider,1final-selection real-provider and1optional case within
+`reframe.test.ts`. This matches the established baseline. Deterministic integration
+tests were not filtered. Both staging/model test files are included in normal
+CI; no coverage gap for those unit checks. Actual merged Compose/Caddy validation
+remains the local preparation evidence below: this CI workflow does not separately
+run Caddy, full staging Compose, hosted browser or provider inference acceptance.
+
+**Push and remote standard CI: PASS. Available offline staging checks: PASS**
+(local Compose/Caddy and hosted unit validation). The application release lock
+remains valid and non-authorizing. No GHCR publishing/diagnostic, deployment or
+benchmark workflow was dispatched; no package settings, Google resources, Stripe,
+MFA settings, canonical databases or existing staging data were modified.
+
+External gates remain explicitly pending: unupgraded Google Free Trial eligibility;
+actual remaining credit and expiry; project identity and quota; approved deployed
+Ollama artifact/alias and complete context requirements; hostname/DNS; secure SMTP;
+off-machine backup/restore verification; measured complete-stack RAM and actual
+Google VM CPU performance. **Overall cloud activation remains PARTIAL.**
+
+Only tracked local modification after this push is this receipt, uncommitted and
+unpushed for review. Sanitized API/job metadata, redacted scans and raw hosted
+logs remain ignored under `.deploy-test-3h2b/`. No further commit or push is
+authorized/performed. Stop here; Phase3H.3 requires separate approval.
+
+---
+
 Date:2026-10-25. **No push, publication, Google provisioning/deployment, billing
 upgrade, Stripe operation, canonical database access or staging-container change.**
 Existing3H.2 work,3H.2A measurements and prior3H.1C receipt are preserved and

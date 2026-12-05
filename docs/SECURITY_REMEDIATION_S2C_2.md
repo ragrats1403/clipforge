@@ -329,3 +329,100 @@ Gitleaks scans and diff/file-scope checks passed. Source, manifests and all test
 assertions were reviewed; no credential, media, model, database or diagnostic dump
 is staged. The complete report commit hash is recorded in the final response and
 ignored commit receipt, avoiding a self-referential hash in its own content.
+
+
+## Approved push and hosted CI verification — 2026-10-30
+
+This receipt supersedes the earlier local-only status for source CI verification;
+no deployed/runtime image security clearance is implied.
+
+Pushed exactly the approved sequential commits
+`e6bdf156f8bb1237a7d9bff12f016a783d9e74f3` (nine files) and
+`b81abe652c5a9ab1922bb93d4d6e41b13f987a88` (report only), using a normal non-force
+push from approved remote base `73f5fd8c34e3dc1518eb1129b3f97ef85e76806b`.
+The repository was verified **PRIVATE**. Local and remote main match
+**`b81abe652c5a9ab1922bb93d4d6e41b13f987a88`**. No unexpected/intervening commit,
+manifest path, staged artifact or history rewrite. Exact ten-file manifest above
+was checked against both commits. All 21 previously inventoried dirty files,
+original browser traces and GHCR/GAR release/rollback receipts retain their hashes.
+Final two-commit Gitleaks and diff checks passed.
+
+[Standard GitHub CI run 41039980629](https://github.com/ragrats1403/clipforge/actions/runs/41039980629): **SUCCESS**, push event,
+attempt 1, Ubuntu 24.04 / Node 24.10.0. Created 10:20:10 UTC, completed/updated
+10:27:21 UTC: **7m11s elapsed**. Validate job 10:20:13–10:27:20 UTC:
+**7m07s**. All workflow steps and owned-service cleanup succeeded; no rerun.
+
+| Hosted check | Actual result |
+|---|---|
+| Frozen lock install / Prisma generation / schema validation | PASS |
+| Workspace TypeScript / ESLint | PASS / PASS |
+| Full maintained unit suite | **703 passed, 0 failed, 0 skipped**, 54 files, 20.95s |
+| Full isolated integration suite | **198 passed, 0 failed, 10 intentional skips**, 32 passed + 4 wholly skipped files, 231.43s |
+| New XML dependency security unit file | **7 passed**, includes entity bypass, AWS numeric entities, malformed/external XML, prototype rejection, bounded entity and actual SDK decode |
+| New non-Web dependency security unit file | **5 passed**, compressed JSON/size/availability, constrained Zod, bounded mail-group parsing |
+| Real S3-compatible server/application-client integration | **5 passed** |
+| Finalized upload integrity / distributed authentication abuse integration | **15 / 9 passed** |
+| Security concurrency integration | **22 passed** |
+| Account-email integration | **3 passed**, includes actual Mailpit receipt and persisted SENT |
+| Private-staging mail / GHCR release-policy / registry-transfer units | **28 / 44 / 18 passed** |
+| Existing browser catalogue / codec unit tests | **3 / 7 passed** |
+| Production applications/shared-package builds | **PASS: Web, API, Worker and every shared package** |
+| Unexpected skips / unhandled promise rejections | **0 / 0** |
+
+Counts above are taken from hosted job logs, not copied from local expectations.
+Named subsets are included in totals, not extra tests. Intentional skips remain
+real semantic provider 2, real transcription 2, real reframe 4, real final
+selection 1 and optional reframe case 1. Auth/MFA, billing/credit, SSRF/URL import,
+media pipeline and private email-policy regressions remain part of maintained
+suites. No real Stripe transaction or external inference was required.
+
+Standard CI does not execute Playwright E2E, a real browser codec probe, the
+standalone local test-typecheck command or a new advisory audit step. The earlier
+33/33 local browser result remains separate historical evidence, not hosted
+browser acceptance for these dependency changes. The config/codec units did run
+on Linux. No full media-browser pipeline was rerun in this push task.
+
+### Resolution, security findings and release impact
+
+Pre-push offline frozen installation passed. Runtime-introducer resolution checked
+**fast-xml-parser 5.5.7, body-parser 2.4.0, Zod 4.6.6, Nodemailer 7.0.11**. The real
+AWS numeric entity contract passed; the approved lock has neither vulnerable
+parser 5.2.5 nor incompatible candidate 5.7.0. Hosted frozen installation and
+real SDK/S3 regressions used that committed lock; no unexpected upgrade or vendor
+patch was introduced. No separate hosted version-dump/audit command is claimed.
+
+Pre-push production audit remains **0 critical, 18 high, 30 moderate, 4 low**
+(52 records), with the original complete 61-record ledger retained. Nine fixes
+are now **source-CI verified**, including GHSA-m7jm-9gc2-mpf2. Remaining address/
+SMTP response parsing and media isolation/aggregate XML buffering risks remain
+unresolved; dormant/tooling classifications are not risk acceptance. Public beta
+remains **NOT READY**. Existing images were not rebuilt, so no deployed-fix claim.
+
+Docker build/deploy inputs were reread: Web builds its standalone Next application;
+API and Worker build workspace packages then pnpm deploy their production closures;
+Migrate deploys only the database package plus its Prisma CLI. Consolidated scope:
+
+- **clip-web: rebuild** for previously undeployed S2C-1 Next/reset changes; no new
+  S2C-2 Web closure changes (64 build/dev entries unchanged).
+- **clip-api: rebuild** for S1/S2A/S2B protections plus S2C-2 AWS/body-parser/Zod.
+- **clip-worker: rebuild** for storage/URL/process protections plus S2C-2 AWS/Zod/mail.
+- **clip-migrate: retain verified digest**: database/schema/migration files and
+  Dockerfile unchanged; all **161 dependency-closure entries match its original
+  verified source `7d39f98d19874dc97a133ab2e5c0190950d74e04`**. Workspace override/
+  whole-context COPY changes can invalidate caches without requiring a new
+  database-only runtime. No down-migration or deployment was attempted.
+
+The existing verified mixed GHCR/GAR release locks, immutable digests and rollback
+records are unchanged. No publishing/transfer workflow or image build was run.
+Read-only Console detail view confirmed `clipforge-staging` in `us-central1-a`
+**Stopped (required Compute TERMINATED state)**, with its preserved 100 GB boot
+disk and Keep disk policy. No Cloud Shell reconnection, VM control, disk/resource,
+IAM/firewall/billing or protected-database operation occurred.
+
+Only this report was updated locally for CI evidence. It remains uncommitted and
+unpushed; no third commit was created. Sanitized receipts and downloaded job logs
+are ignored under `.deploy-test-s2c2-remote/`.
+
+**Push/standard CI: PASS. Deployed remediation: NOT VERIFIED. Public beta: NOT READY.**
+Further code, media isolation, image publication/transfer and deployment require
+separate approval. No next milestone was started.

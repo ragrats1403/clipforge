@@ -7,7 +7,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useState,
+  useState
 } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import {
@@ -16,9 +16,10 @@ import {
   EmptyState,
   PageHeader,
   Skeleton,
-  StatusBadge,
+  StatusBadge
 } from "../../components/product-ui";
 import { Icon } from "../../components/icons";
+import { workflowFailureMessage } from "../workflow-failure";
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001",
   dev = process.env.NEXT_PUBLIC_AUTH_MODE === "dev";
 type ImportState = {
@@ -33,7 +34,12 @@ type ImportState = {
 };
 type ProviderResolution = {
   provider: "DIRECT_HTTP" | "YOUTUBE" | "TIKTOK" | "UNKNOWN";
-  status: "IMPORTABLE" | "METADATA_ONLY" | "AUTH_REQUIRED" | "ORIGINAL_FILE_REQUIRED" | "UNSUPPORTED";
+  status:
+    | "IMPORTABLE"
+    | "METADATA_ONLY"
+    | "AUTH_REQUIRED"
+    | "ORIGINAL_FILE_REQUIRED"
+    | "UNSUPPORTED";
   canonicalUrl: string;
   providerContentId: string | null;
   title: string | null;
@@ -50,12 +56,20 @@ type Run = {
   currentStage: string;
   progress: number;
   failureCode?: string | null;
+  failureMessage?: string | null;
+  transcriptSummary?: {
+    provider: string;
+    model: string;
+    wordCount: number;
+    durationMs: string;
+  } | null;
   clips: Array<{ id: string; status: string; finalRank: number }>;
 };
 type Project = {
   id: string;
   title: string;
   status: string;
+  mediaDeletionStartedAt?: string | null;
   sourceVideoAssetId?: string | null;
   workflowRuns: Run[];
   mediaImports?: ImportState[];
@@ -79,7 +93,7 @@ const stages: Array<[string, string]> = [
   ["FINAL_CLIP_SELECTION", "Refining clips"],
   ["FINAL_CLIP_RENDERING", "Rendering clean clips"],
   ["PER_CLIP_FAN_OUT", "Adding captions & reframing"],
-  ["ENHANCED_COMPOSITION", "Finalizing videos"],
+  ["ENHANCED_COMPOSITION", "Finalizing videos"]
 ];
 export default function ProjectPage() {
   const projectId = String(useParams().projectId),
@@ -90,9 +104,9 @@ export default function ProjectPage() {
     () => ({
       "content-type": "application/json",
       "x-workspace-id": workspace,
-      ...(dev ? { "x-dev-user-id": user } : {}),
+      ...(dev ? { "x-dev-user-id": user } : {})
     }),
-    [user, workspace],
+    [user, workspace]
   );
   const [project, setProject] = useState<Project | null>(null),
     [run, setRun] = useState<Run | null>(null),
@@ -112,7 +126,7 @@ export default function ProjectPage() {
         method,
         headers,
         credentials: "include",
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) })
       });
       if (response.status === 401 && !dev) {
         location.assign("/login");
@@ -123,12 +137,12 @@ export default function ProjectPage() {
           message?: string;
         } | null;
         throw new Error(
-          value?.message ?? `${method} ${path} failed (${response.status})`,
+          value?.message ?? `${method} ${path} failed (${response.status})`
         );
       }
       return response.json() as Promise<unknown>;
     },
-    [headers],
+    [headers]
   );
   const refresh = useCallback(async () => {
     if (!workspace) return;
@@ -145,16 +159,16 @@ export default function ProjectPage() {
     if (current)
       setClips(
         (await request(
-          `/projects/${projectId}/workflow-runs/${current.id}/clips`,
-        )) as WorkflowClip[],
+          `/projects/${projectId}/workflow-runs/${current.id}/clips`
+        )) as WorkflowClip[]
       );
   }, [projectId, request, workspace]);
   useEffect(() => {
     setHydrated(true);
-    void refresh().catch((value) =>
+    void refresh().catch(value =>
       setError(
-        value instanceof Error ? value.message : "Unable to load project",
-      ),
+        value instanceof Error ? value.message : "Unable to load project"
+      )
     );
   }, [refresh]);
   useEffect(() => {
@@ -166,7 +180,7 @@ export default function ProjectPage() {
       return;
     const timer = setInterval(
       () => void refresh().catch(() => undefined),
-      1000,
+      1000
     );
     return () => clearInterval(timer);
   }, [assetStatus, project?.sourceVideoAssetId, refresh]);
@@ -175,32 +189,32 @@ export default function ProjectPage() {
       return;
     const timer = setInterval(
       () => void refresh().catch(() => undefined),
-      1000,
+      1000
     );
     return () => clearInterval(timer);
   }, [refresh, run]);
   const currentImport = project?.mediaImports?.[0],
     importActive = Boolean(
       currentImport &&
-        !["READY", "FAILED", "CANCELLED"].includes(currentImport.status),
+      !["READY", "FAILED", "CANCELLED"].includes(currentImport.status)
     );
   useEffect(() => {
     if (!importActive) return;
     const timer = setInterval(
       () => void refresh().catch(() => undefined),
-      1000,
+      1000
     );
     return () => clearInterval(timer);
   }, [importActive, refresh]);
   async function uploadFile(file?: File) {
-    if (!file) return;
+    if (!file || project?.mediaDeletionStartedAt) return;
     setBusy(true);
     setError("");
     try {
       const session = (await request("/media/uploads", "POST", {
         fileName: file.name,
         contentType: file.type || "video/mp4",
-        sizeBytes: file.size,
+        sizeBytes: file.size
       })) as {
         assetId: string;
         uploadUrl: string;
@@ -209,12 +223,12 @@ export default function ProjectPage() {
       const sent = await fetch(session.uploadUrl, {
         method: "PUT",
         headers: session.requiredHeaders,
-        body: file,
+        body: file
       });
       if (!sent.ok) throw new Error(`Upload failed (${sent.status})`);
       await request(`/media/${session.assetId}/finalize`, "POST");
       await request(`/projects/${projectId}/source`, "POST", {
-        videoAssetId: session.assetId,
+        videoAssetId: session.assetId
       });
       await refresh();
     } catch (value) {
@@ -233,6 +247,7 @@ export default function ProjectPage() {
   }
   async function resolveUrl(event: FormEvent) {
     event.preventDefault();
+    if (project?.mediaDeletionStartedAt) return;
     setError("");
     let parsed: URL;
     try {
@@ -244,27 +259,42 @@ export default function ProjectPage() {
     }
     setBusy(true);
     try {
-      setResolution((await request(`/projects/${projectId}/media/resolve-url`, "POST", {
-        url: importUrl,
-      })) as ProviderResolution);
+      setResolution(
+        (await request(`/projects/${projectId}/media/resolve-url`, "POST", {
+          url: importUrl
+        })) as ProviderResolution
+      );
     } catch (value) {
       setError(
-        value instanceof Error ? value.message : "Unable to import this link",
+        value instanceof Error ? value.message : "Unable to import this link"
       );
     } finally {
       setBusy(false);
     }
   }
   async function importResolvedUrl() {
-    if (resolution?.provider !== "DIRECT_HTTP" || resolution.status !== "IMPORTABLE") return;
-    setBusy(true); setError("");
+    if (
+      resolution?.provider !== "DIRECT_HTTP" ||
+      resolution.status !== "IMPORTABLE"
+    )
+      return;
+    setBusy(true);
+    setError("");
     try {
-      await request(`/projects/${projectId}/media/import-url`, "POST", { url: resolution.canonicalUrl });
+      await request(`/projects/${projectId}/media/import-url`, "POST", {
+        url: resolution.canonicalUrl
+      });
       await refresh();
-    } catch (value) { setError(value instanceof Error ? value.message : "Unable to import this link"); }
-    finally { setBusy(false); }
+    } catch (value) {
+      setError(
+        value instanceof Error ? value.message : "Unable to import this link"
+      );
+    } finally {
+      setBusy(false);
+    }
   }
   async function processVideo() {
+    if (project?.mediaDeletionStartedAt) return;
     setBusy(true);
     setError("");
     try {
@@ -273,41 +303,81 @@ export default function ProjectPage() {
         "POST",
         {
           targetOutputProfile: "ENHANCED",
-          presentationProfile: "BOLD_HIGHLIGHT",
-        },
+          presentationProfile: "BOLD_HIGHLIGHT"
+        }
       )) as Run;
       setRun(value);
       await refresh();
     } catch (value) {
       setError(
-        value instanceof Error ? value.message : "Unable to process video",
+        value instanceof Error ? value.message : "Unable to process video"
       );
     } finally {
       setBusy(false);
     }
   }
   async function cancel() {
-    if (run)
+    if (!run) return;
+    setBusy(true);
+    setError("");
+    try {
       setRun(
         (await request(
           `/projects/${projectId}/workflow-runs/${run.id}/cancel`,
-          "POST",
-        )) as Run,
+          "POST"
+        )) as Run
       );
+    } catch (value) {
+      setError(
+        value instanceof Error ? value.message : "Unable to cancel processing"
+      );
+    } finally {
+      setBusy(false);
+    }
   }
   async function retry() {
-    if (run)
+    if (!run) return;
+    setBusy(true);
+    setError("");
+    try {
       setRun(
         (await request(
           `/projects/${projectId}/workflow-runs/${run.id}/retry`,
-          "POST",
-        )) as Run,
+          "POST"
+        )) as Run
       );
+      await refresh();
+    } catch (value) {
+      setError(
+        value instanceof Error ? value.message : "Unable to retry processing"
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function removeProject() {
+    if (!project || busy) return;
+    const accepted = window.confirm(
+      `Remove “${project.title}” from your project list and permanently delete its uploaded video, generated clips, captions, and other linked media? This cannot be undone. Archived processing history is retained. Active processing must finish first.`
+    );
+    if (!accepted) return;
+    setBusy(true);
+    setError("");
+    try {
+      await request(`/projects/${projectId}`, "DELETE");
+      location.assign(`/projects?${suffix}`);
+    } catch (value) {
+      setError(
+        value instanceof Error ? value.message : "Unable to remove project"
+      );
+      await refresh().catch(() => undefined);
+      setBusy(false);
+    }
   }
   async function grant(clip: WorkflowClip, download: boolean) {
     if (!run) return;
     const value = (await request(
-      `/projects/${projectId}/workflow-runs/${run.id}/clips/${clip.id}/download`,
+      `/projects/${projectId}/workflow-runs/${run.id}/clips/${clip.id}/download`
     )) as { url: string };
     if (download) {
       const a = document.createElement("a");
@@ -318,10 +388,10 @@ export default function ProjectPage() {
       a.remove();
     } else setPreview(value.url);
   }
-  const canProcess = Boolean(project?.sourceVideoAssetId) && !run,
+  const canProcess = Boolean(project?.sourceVideoAssetId) && !run && !project?.mediaDeletionStartedAt,
     stageIndex = Math.max(
       0,
-      stages.findIndex(([id]) => run?.currentStage.includes(id)),
+      stages.findIndex(([id]) => run?.currentStage.includes(id))
     ),
     suffix = `workspace=${encodeURIComponent(workspace)}${dev ? `&user=${encodeURIComponent(user)}` : ""}`;
   return (
@@ -340,6 +410,15 @@ export default function ProjectPage() {
             status={run?.status ?? project.status}
             actions={
               <>
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => void removeProject()}
+                >
+                  {project.mediaDeletionStartedAt
+                    ? "Retry media deletion"
+                    : "Delete project & media"}
+                </button>
                 <button
                   className="secondary icon-button"
                   aria-label="Refresh project"
@@ -361,6 +440,12 @@ export default function ProjectPage() {
           <div className="panel">
             <Skeleton />
           </div>
+        )}
+        {project?.mediaDeletionStartedAt && (
+          <Alert>
+            Media deletion is in progress. Processing and new source uploads are disabled until it finishes.
+            Use “Retry media deletion” if cleanup was interrupted.
+          </Alert>
         )}
         {error && <Alert>{error}</Alert>}
         <div className="content-grid">
@@ -424,7 +509,7 @@ export default function ProjectPage() {
                   {sourceMode === "upload" ? (
                     <label
                       className={`dropzone ${dragging ? "dragging" : ""}`}
-                      onDragOver={(event) => {
+                      onDragOver={event => {
                         event.preventDefault();
                         setDragging(true);
                       }}
@@ -435,7 +520,7 @@ export default function ProjectPage() {
                         aria-label="Upload source video"
                         type="file"
                         accept="video/mp4,video/quicktime,video/webm"
-                        disabled={!hydrated || busy}
+                      disabled={!hydrated || busy || Boolean(project?.mediaDeletionStartedAt)}
                         onChange={upload}
                       />
                       <span className="dropzone-content">
@@ -447,7 +532,11 @@ export default function ProjectPage() {
                             ? "Uploading video…"
                             : "Upload your source video"}
                         </h3>
-                        <p>Drag and drop, or click to browse</p><p className="usage-note">MP4, MOV or WebM · workspace and deployment size limits apply</p>
+                        <p>Drag and drop, or click to browse</p>
+                        <p className="usage-note">
+                          MP4, MOV or WebM · workspace and deployment size
+                          limits apply
+                        </p>
                         <span className="button secondary">Browse files</span>
                       </span>
                     </label>
@@ -467,39 +556,99 @@ export default function ProjectPage() {
                           inputMode="url"
                           placeholder="https://example.com/video.mp4"
                           value={importUrl}
-                          onChange={(event) => { setImportUrl(event.target.value); setResolution(null); }}
-                          disabled={busy || importActive}
+                          onChange={event => {
+                            setImportUrl(event.target.value);
+                            setResolution(null);
+                          }}
+                          disabled={busy || importActive || Boolean(project?.mediaDeletionStartedAt)}
                           aria-describedby="source-url-help"
                         />
                         <button
                           type="submit"
-                          disabled={busy || importActive || !importUrl.trim()}
+                          disabled={busy || importActive || Boolean(project?.mediaDeletionStartedAt) || !importUrl.trim()}
                         >
                           {busy ? "Checking link…" : "Check link"}
                         </button>
                       </div>
                       <span id="source-url-help" className="muted">
                         Direct video files can be imported. YouTube and TikTok
-                        links are identified for a safe preview or original-file upload.
+                        links are identified for a safe preview or original-file
+                        upload.
                       </span>
                       {resolution && (
-                        <article className="provider-card" aria-live="polite" tabIndex={-1}>
-                          {resolution.thumbnailUrl && <img src={resolution.thumbnailUrl} alt="" />}
+                        <article
+                          className="provider-card"
+                          aria-live="polite"
+                          tabIndex={-1}
+                        >
+                          {resolution.thumbnailUrl && (
+                            <img src={resolution.thumbnailUrl} alt="" />
+                          )}
                           <div className="provider-card-body">
-                            <p className="eyebrow">{providerLabel(resolution.provider)}</p>
-                            <h3>{resolution.title ?? providerTitle(resolution.provider)}</h3>
-                            {resolution.creatorName && <p className="muted">{resolution.creatorName}</p>}
+                            <p className="eyebrow">
+                              {providerLabel(resolution.provider)}
+                            </p>
+                            <h3>
+                              {resolution.title ??
+                                providerTitle(resolution.provider)}
+                            </h3>
+                            {resolution.creatorName && (
+                              <p className="muted">{resolution.creatorName}</p>
+                            )}
                             {resolution.provider === "DIRECT_HTTP" ? (
-                              <p>Direct video detected. It will use the secure streaming importer.</p>
+                              <p>
+                                Direct video detected. It will use the secure
+                                streaming importer.
+                              </p>
                             ) : resolution.provider === "YOUTUBE" ? (
-                              <p>This YouTube-hosted video can&apos;t be imported directly. Upload the original source file to create clips.</p>
+                              <p>
+                                This YouTube-hosted video can&apos;t be imported
+                                directly. Upload the original source file to
+                                create clips.
+                              </p>
                             ) : resolution.provider === "TIKTOK" ? (
-                              <p>TikTok page media is not downloaded. Upload the original file{resolution.status === "AUTH_REQUIRED" ? " or connect an approved TikTok integration later" : ""}.</p>
-                            ) : <p>This link type is not supported.</p>}
+                              <p>
+                                TikTok page media is not downloaded. Upload the
+                                original file
+                                {resolution.status === "AUTH_REQUIRED"
+                                  ? " or connect an approved TikTok integration later"
+                                  : ""}
+                                .
+                              </p>
+                            ) : (
+                              <p>This link type is not supported.</p>
+                            )}
                             <div className="provider-actions">
-                              {resolution.provider === "DIRECT_HTTP" && resolution.status === "IMPORTABLE" && <button type="button" onClick={() => void importResolvedUrl()}>Import video</button>}
-                              {resolution.embedUrl && <a className="button secondary" href={resolution.embedUrl} target="_blank" rel="noreferrer">Preview</a>}
-                              {["YOUTUBE", "TIKTOK"].includes(resolution.provider) && <button type="button" className="secondary" onClick={() => setSourceMode("upload")}>Upload original</button>}
+                              {resolution.provider === "DIRECT_HTTP" &&
+                                resolution.status === "IMPORTABLE" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void importResolvedUrl()}
+                                  >
+                                    Import video
+                                  </button>
+                                )}
+                              {resolution.embedUrl && (
+                                <a
+                                  className="button secondary"
+                                  href={resolution.embedUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  Preview
+                                </a>
+                              )}
+                              {["YOUTUBE", "TIKTOK"].includes(
+                                resolution.provider
+                              ) && (
+                                <button
+                                  type="button"
+                                  className="secondary"
+                                  onClick={() => setSourceMode("upload")}
+                                >
+                                  Upload original
+                                </button>
+                              )}
                             </div>
                           </div>
                         </article>
@@ -516,7 +665,7 @@ export default function ProjectPage() {
                               >
                                 <span
                                   style={{
-                                    width: `${Math.min(100, (Number(currentImport.downloadedBytes) / Number(currentImport.expectedBytes)) * 100)}%`,
+                                    width: `${Math.min(100, (Number(currentImport.downloadedBytes) / Number(currentImport.expectedBytes)) * 100)}%`
                                   }}
                                 />
                               </div>
@@ -559,7 +708,7 @@ export default function ProjectPage() {
                 </div>
               ) : (
                 <div className="clip-grid">
-                  {clips.map((clip) => (
+                  {clips.map(clip => (
                     <article className="card clip-card" key={clip.id}>
                       <div className="clip-media">
                         <Icon
@@ -625,12 +774,19 @@ export default function ProjectPage() {
               {run ? (
                 <>
                   <p aria-live="polite">
-                    Workflow: <strong>{run.status}</strong> · {run.status === 'COMPLETED' ? 'Ready to review' : stages[stageIndex]?.[1] ?? 'Preparing video'}{" "}
+                    Workflow: <strong>{run.status}</strong> ·{" "}
+                    {run.status === "COMPLETED"
+                      ? "Ready to review"
+                      : (stages[stageIndex]?.[1] ?? "Preparing video")}{" "}
                     · {run.progress}%
                   </p>
                   <div
                     className="progress-track"
-                    role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={run.progress} aria-label="Workflow progress"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={run.progress}
+                    aria-label="Workflow progress"
                   >
                     <span style={{ width: `${run.progress}%` }} />
                   </div>
@@ -661,16 +817,27 @@ export default function ProjectPage() {
                       );
                     })}
                   </div>
-                  {run.failureCode && <Alert>{run.failureCode}</Alert>}
+                  {["COMPLETED", "FAILED", "CANCELLED"].includes(run.status) && (
+                    <div className="actions">
+                      <button
+                        className="danger"
+                        disabled={busy}
+                        onClick={() => void removeProject()}
+                      >
+                        Delete project &amp; media
+                      </button>
+                    </div>
+                  )}
+                  {run.failureCode && <Alert>{workflowFailureMessage(run)}</Alert>}
                   <div className="actions">
-                    {!["COMPLETED", "CANCELLED"].includes(run.status) && (
+                    {["QUEUED", "RUNNING", "WAITING"].includes(run.status) && (
                       <button className="danger" onClick={() => void cancel()}>
                         Cancel processing
                       </button>
                     )}
                     {run.status === "FAILED" && (
-                      <button onClick={() => void retry()}>
-                        Retry failed work
+                      <button disabled={busy} onClick={() => void retry()}>
+                        Retry processing
                       </button>
                     )}
                   </div>
@@ -695,14 +862,14 @@ export default function ProjectPage() {
                 />
               )}
             </section>
-            {clips.some((c) => c.status === "READY") && (
+            {clips.some(c => c.status === "READY") && (
               <nav className="panel" aria-label="Clip editors">
                 <div className="section-head">
                   <h2>Edit clips</h2>
                 </div>
                 {clips
-                  .filter((c) => c.status === "READY")
-                  .map((c) => (
+                  .filter(c => c.status === "READY")
+                  .map(c => (
                     <Link
                       key={c.id}
                       href={`/projects/${projectId}/clips/${c.id}/edit?${suffix}`}
@@ -756,7 +923,7 @@ function importStage(status: string) {
         STORING: "Preparing source",
         READY: "Ready",
         FAILED: "Import failed",
-        CANCELLED: "Import cancelled",
+        CANCELLED: "Import cancelled"
       } as Record<string, string>
     )[status] ?? "Preparing import"
   );
@@ -784,14 +951,24 @@ function importError(code: string) {
         STORAGE_FAILED: "The video could not be stored.",
         QUOTA_EXCEEDED: "Your workspace does not have enough storage quota.",
         IMPORT_CANCELLED: "The import was cancelled.",
-        UNSUPPORTED_URL_PROVIDER: "This type of link isn't supported yet.",
+        UNSUPPORTED_URL_PROVIDER: "This type of link isn't supported yet."
       } as Record<string, string>
     )[code] ?? "The video could not be imported."
   );
 }
 function providerLabel(provider: ProviderResolution["provider"]) {
-  return ({ DIRECT_HTTP: "Direct media", YOUTUBE: "YouTube", TIKTOK: "TikTok", UNKNOWN: "Unsupported link" })[provider];
+  return {
+    DIRECT_HTTP: "Direct media",
+    YOUTUBE: "YouTube",
+    TIKTOK: "TikTok",
+    UNKNOWN: "Unsupported link"
+  }[provider];
 }
 function providerTitle(provider: ProviderResolution["provider"]) {
-  return ({ DIRECT_HTTP: "Direct video detected", YOUTUBE: "YouTube link detected", TIKTOK: "TikTok link detected", UNKNOWN: "Unsupported webpage" })[provider];
+  return {
+    DIRECT_HTTP: "Direct video detected",
+    YOUTUBE: "YouTube link detected",
+    TIKTOK: "TikTok link detected",
+    UNKNOWN: "Unsupported webpage"
+  }[provider];
 }

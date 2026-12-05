@@ -1,0 +1,16 @@
+{
+  "root": "/var/lib/clipforge-media",
+  "image": "REQUIRED_IMMUTABLE_IMAGE_SHA256",
+  "daemonSession": "REQUIRED_16_HEX_PRIVATE_DAEMON_SESSION",
+  "projectStart": null,
+  "projectCount": null,
+  "maxInputBytes": null,
+  "scratchBytes": null,
+  "inodes": null,
+  "memoryBytes": null,
+  "pids": null,
+  "cpu": null,
+  "timeoutMs": null,
+  "cleanupTimeoutMs": null,
+  "nofile": null
+}

@@ -9,10 +9,10 @@ RUN --mount=type=cache,id=clip-pnpm,target=/root/.local/share/pnpm/store pnpm --
 FROM node:24.10.0-bookworm-slim@sha256:b8d2197aff9129d16c801a3e3e1b2a873c4946480f5a310f38056df2268c38d9 AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates fonts-dejavu-core tini && rm -rf /var/lib/apt/lists/* && groupadd --system clip && useradd --system --gid clip --home-dir /app clip && chown clip:clip /app
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates fonts-dejavu-core tini && rm -rf /var/lib/apt/lists/* && groupadd --system --gid 10001 clip && useradd --system --uid 10001 --gid clip --home-dir /app clip && chown clip:clip /app
 COPY --from=build --chown=clip:clip /deploy/worker ./
 COPY --chown=clip:clip infrastructure/worker-entrypoint.sh /usr/local/bin/clip-worker-entrypoint
-RUN chmod 0555 /usr/local/bin/clip-worker-entrypoint
+RUN sed -i 's/\r$//' /usr/local/bin/clip-worker-entrypoint && chmod 0555 /usr/local/bin/clip-worker-entrypoint
 USER clip
 EXPOSE 3002
 ENTRYPOINT ["/usr/bin/tini","--","clip-worker-entrypoint"]

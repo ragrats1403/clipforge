@@ -2,7 +2,7 @@ import {
   Inject,
   Injectable,
   OnModuleDestroy,
-  OnModuleInit,
+  OnModuleInit
 } from "@nestjs/common";
 import type { AppConfig } from "@clip/config";
 import type { PrismaClient } from "@clip/database";
@@ -27,7 +27,7 @@ export const WORKFLOW_STAGES = {
   FINAL_CLIP_RENDERING: 65,
   CLIP_ENRICHMENT: 80,
   ENHANCED_COMPOSITION: 90,
-  COMPLETED: 100,
+  COMPLETED: 100
 } as const;
 @Injectable()
 export class ProjectWorkflowOrchestrator
@@ -40,7 +40,8 @@ export class ProjectWorkflowOrchestrator
     @Inject("CONFIG") private readonly config: AppConfig,
     @Inject(TranscriptionsService)
     private readonly transcriptions: TranscriptionsService,
-    @Inject(CandidateSetsService) private readonly candidates: CandidateSetsService,
+    @Inject(CandidateSetsService)
+    private readonly candidates: CandidateSetsService,
     @Inject(SemanticRankingsService)
     private readonly rankings: SemanticRankingsService,
     @Inject(FinalSelectionsService)
@@ -50,12 +51,12 @@ export class ProjectWorkflowOrchestrator
     @Inject(ReframesService) private readonly reframes: ReframesService,
     @Inject(EnhancedCompositionsService)
     private readonly enhanced: EnhancedCompositionsService,
-    @Inject(UsageService) private readonly usage?:UsageService,
+    @Inject(UsageService) private readonly usage?: UsageService
   ) {}
   onModuleInit() {
     this.timer = setInterval(
       () => void this.reconcileActive(),
-      this.config.WORKFLOW_RECONCILIATION_INTERVAL_MS,
+      this.config.WORKFLOW_RECONCILIATION_INTERVAL_MS
     );
     void this.reconcileActive();
   }
@@ -70,7 +71,7 @@ export class ProjectWorkflowOrchestrator
       const runs = await this.db.projectWorkflowRun.findMany({
         where: { status: { in: ["QUEUED", "RUNNING", "WAITING"] } },
         orderBy: { updatedAt: "asc" },
-        take: 25,
+        take: 25
       });
       for (const run of runs) await this.reconcile(run.id);
     } finally {
@@ -80,11 +81,11 @@ export class ProjectWorkflowOrchestrator
   private async principal(runId: string): Promise<Principal> {
     const run = await this.db.projectWorkflowRun.findUniqueOrThrow({
       where: { id: runId },
-      include: { project: { include: { createdBy: true } } },
+      include: { project: { include: { createdBy: true } } }
     });
     return {
       workspaceId: run.workspaceId,
-      externalUserId: run.project.createdBy.externalId,
+      externalUserId: run.project.createdBy.externalId
     };
   }
   private async state(
@@ -94,34 +95,34 @@ export class ProjectWorkflowOrchestrator
       | "candidateSet"
       | "semanticRankingSet"
       | "finalClipSelectionSet"
-      | "clipRenderSet",
+      | "clipRenderSet"
   ) {
     if (!id) return null;
     switch (kind) {
       case "transcript":
         return this.db.transcript.findUnique({
           where: { id },
-          include: { job: true },
+          include: { job: true }
         });
       case "candidateSet":
         return this.db.candidateSet.findUnique({
           where: { id },
-          include: { job: true },
+          include: { job: true }
         });
       case "semanticRankingSet":
         return this.db.semanticRankingSet.findUnique({
           where: { id },
-          include: { job: true },
+          include: { job: true }
         });
       case "finalClipSelectionSet":
         return this.db.finalClipSelectionSet.findUnique({
           where: { id },
-          include: { job: true },
+          include: { job: true }
         });
       case "clipRenderSet":
         return this.db.clipRenderSet.findUnique({
           where: { id },
-          include: { job: true },
+          include: { job: true }
         });
     }
   }
@@ -131,15 +132,15 @@ export class ProjectWorkflowOrchestrator
       data: {
         status: "WAITING",
         currentStage: stage,
-        progress: WORKFLOW_STAGES[stage],
-      },
+        progress: WORKFLOW_STAGES[stage]
+      }
     });
   }
   private async fail(
     runId: string,
     stage: string,
     code: string,
-    message?: string | null,
+    message?: string | null
   ) {
     const run = await this.db.projectWorkflowRun.update({
       where: { id: runId },
@@ -147,14 +148,14 @@ export class ProjectWorkflowOrchestrator
         status: "FAILED",
         failureStage: stage,
         failureCode: code,
-        failureMessage: (message ?? code).slice(0, 1000),
-      },
+        failureMessage: (message ?? code).slice(0, 1000)
+      }
     });
     await this.db.project.updateMany({
       where: { id: run.projectId, status: "PROCESSING" },
-      data: { status: "NEEDS_ATTENTION" },
+      data: { status: "NEEDS_ATTENTION" }
     });
-    await this.usage?.releaseSource('PROJECT_WORKFLOW_RUN',runId);
+    await this.usage?.releaseSource("PROJECT_WORKFLOW_RUN", runId);
   }
   private failed(
     value: {
@@ -166,7 +167,7 @@ export class ProjectWorkflowOrchestrator
         lastErrorCode: string | null;
         lastErrorMessage: string | null;
       } | null;
-    } | null,
+    } | null
   ) {
     return (
       value &&
@@ -179,14 +180,14 @@ export class ProjectWorkflowOrchestrator
   async reconcile(runId: string) {
     for (let pass = 0; pass < 12; pass++) {
       const run = await this.db.projectWorkflowRun.findUnique({
-        where: { id: runId },
+        where: { id: runId }
       });
       if (!run || !["QUEUED", "RUNNING", "WAITING"].includes(run.status))
         return;
       const principal = await this.principal(runId);
       try {
         const asset = await this.db.videoAsset.findFirst({
-          where: { id: run.sourceVideoAssetId, workspaceId: run.workspaceId },
+          where: { id: run.sourceVideoAssetId, workspaceId: run.workspaceId }
         });
         if (!asset) {
           await this.fail(runId, "MEDIA_INGESTION", "WORKFLOW_SOURCE_MISSING");
@@ -197,7 +198,7 @@ export class ProjectWorkflowOrchestrator
             runId,
             "MEDIA_INGESTION",
             asset.failureCode ?? "MEDIA_INGESTION_FAILED",
-            asset.failureMessage,
+            asset.failureMessage
           );
           return;
         }
@@ -216,8 +217,8 @@ export class ProjectWorkflowOrchestrator
               status: "RUNNING",
               currentStage: "TRANSCRIPTION",
               progress: WORKFLOW_STAGES.TRANSCRIPTION,
-              startedAt: run.startedAt ?? new Date(),
-            },
+              startedAt: run.startedAt ?? new Date()
+            }
           });
           continue;
         }
@@ -229,7 +230,7 @@ export class ProjectWorkflowOrchestrator
             transcript?.failureCode ??
               transcript?.job?.lastErrorCode ??
               "TRANSCRIPTION_FAILED",
-            transcript?.failureMessage ?? transcript?.job?.lastErrorMessage,
+            transcript?.failureMessage ?? transcript?.job?.lastErrorMessage
           );
           return;
         }
@@ -240,7 +241,7 @@ export class ProjectWorkflowOrchestrator
         if (!run.candidateSetId) {
           const value = await this.candidates.create(
             principal,
-            run.transcriptId,
+            run.transcriptId
           );
           await this.db.projectWorkflowRun.update({
             where: { id: runId },
@@ -248,8 +249,8 @@ export class ProjectWorkflowOrchestrator
               candidateSetId: value.id,
               status: "RUNNING",
               currentStage: "CANDIDATE_GENERATION",
-              progress: WORKFLOW_STAGES.CANDIDATE_GENERATION,
-            },
+              progress: WORKFLOW_STAGES.CANDIDATE_GENERATION
+            }
           });
           continue;
         }
@@ -261,7 +262,7 @@ export class ProjectWorkflowOrchestrator
             candidate?.failureCode ??
               candidate?.job?.lastErrorCode ??
               "CANDIDATE_GENERATION_FAILED",
-            candidate?.failureMessage ?? candidate?.job?.lastErrorMessage,
+            candidate?.failureMessage ?? candidate?.job?.lastErrorMessage
           );
           return;
         }
@@ -272,7 +273,7 @@ export class ProjectWorkflowOrchestrator
         if (!run.semanticRankingSetId) {
           const value = await this.rankings.create(
             principal,
-            run.candidateSetId,
+            run.candidateSetId
           );
           await this.db.projectWorkflowRun.update({
             where: { id: runId },
@@ -280,14 +281,14 @@ export class ProjectWorkflowOrchestrator
               semanticRankingSetId: value.id,
               status: "RUNNING",
               currentStage: "SEMANTIC_RANKING",
-              progress: WORKFLOW_STAGES.SEMANTIC_RANKING,
-            },
+              progress: WORKFLOW_STAGES.SEMANTIC_RANKING
+            }
           });
           continue;
         }
         const ranking = await this.state(
           run.semanticRankingSetId,
-          "semanticRankingSet",
+          "semanticRankingSet"
         );
         if (this.failed(ranking)) {
           await this.fail(
@@ -296,7 +297,7 @@ export class ProjectWorkflowOrchestrator
             ranking?.failureCode ??
               ranking?.job?.lastErrorCode ??
               "SEMANTIC_RANKING_FAILED",
-            ranking?.failureMessage ?? ranking?.job?.lastErrorMessage,
+            ranking?.failureMessage ?? ranking?.job?.lastErrorMessage
           );
           return;
         }
@@ -307,7 +308,7 @@ export class ProjectWorkflowOrchestrator
         if (!run.finalSelectionSetId) {
           const value = await this.selections.create(
             principal,
-            run.semanticRankingSetId,
+            run.semanticRankingSetId
           );
           await this.db.projectWorkflowRun.update({
             where: { id: runId },
@@ -315,14 +316,14 @@ export class ProjectWorkflowOrchestrator
               finalSelectionSetId: value.id,
               status: "RUNNING",
               currentStage: "FINAL_CLIP_SELECTION",
-              progress: WORKFLOW_STAGES.FINAL_CLIP_SELECTION,
-            },
+              progress: WORKFLOW_STAGES.FINAL_CLIP_SELECTION
+            }
           });
           continue;
         }
         const selection = await this.state(
           run.finalSelectionSetId,
-          "finalClipSelectionSet",
+          "finalClipSelectionSet"
         );
         if (this.failed(selection)) {
           await this.fail(
@@ -331,7 +332,7 @@ export class ProjectWorkflowOrchestrator
             selection?.failureCode ??
               selection?.job?.lastErrorCode ??
               "FINAL_CLIP_SELECTION_FAILED",
-            selection?.failureMessage ?? selection?.job?.lastErrorMessage,
+            selection?.failureMessage ?? selection?.job?.lastErrorMessage
           );
           return;
         }
@@ -342,7 +343,7 @@ export class ProjectWorkflowOrchestrator
         if (!run.clipRenderSetId) {
           const value = await this.renders.create(
             principal,
-            run.finalSelectionSetId,
+            run.finalSelectionSetId
           );
           await this.db.projectWorkflowRun.update({
             where: { id: runId },
@@ -350,8 +351,8 @@ export class ProjectWorkflowOrchestrator
               clipRenderSetId: value.id,
               status: "RUNNING",
               currentStage: "FINAL_CLIP_RENDERING",
-              progress: WORKFLOW_STAGES.FINAL_CLIP_RENDERING,
-            },
+              progress: WORKFLOW_STAGES.FINAL_CLIP_RENDERING
+            }
           });
           continue;
         }
@@ -363,7 +364,7 @@ export class ProjectWorkflowOrchestrator
             render?.failureCode ??
               render?.job?.lastErrorCode ??
               "FINAL_CLIP_RENDERING_FAILED",
-            render?.failureMessage ?? render?.job?.lastErrorMessage,
+            render?.failureMessage ?? render?.job?.lastErrorMessage
           );
           return;
         }
@@ -374,29 +375,29 @@ export class ProjectWorkflowOrchestrator
         const clips = await this.db.renderedClip.findMany({
           where: {
             clipRenderSetId: run.clipRenderSetId,
-            workspaceId: run.workspaceId,
+            workspaceId: run.workspaceId
           },
-          orderBy: { finalRank: "asc" },
+          orderBy: { finalRank: "asc" }
         });
         for (const clip of clips)
           await this.db.projectWorkflowClip.upsert({
             where: {
               workflowRunId_renderedClipId: {
                 workflowRunId: runId,
-                renderedClipId: clip.id,
-              },
+                renderedClipId: clip.id
+              }
             },
             update: {},
             create: {
               workspaceId: run.workspaceId,
               workflowRunId: runId,
               renderedClipId: clip.id,
-              finalRank: clip.finalRank,
-            },
+              finalRank: clip.finalRank
+            }
           });
         const tracked = await this.db.projectWorkflowClip.findMany({
           where: { workflowRunId: runId },
-          orderBy: { finalRank: "asc" },
+          orderBy: { finalRank: "asc" }
         });
         if (!tracked.length) {
           await this.fail(runId, "CLIP_ENRICHMENT", "NO_RENDERED_CLIPS");
@@ -413,11 +414,11 @@ export class ProjectWorkflowOrchestrator
                 : this.captions.create(
                     principal,
                     run.clipRenderSetId,
-                    item.renderedClipId,
+                    item.renderedClipId
                   ),
               reframeId
                 ? Promise.resolve(null)
-                : this.reframes.create(principal, item.renderedClipId),
+                : this.reframes.create(principal, item.renderedClipId)
             ]);
             if (caption) captionId = caption.id;
             if (reframe) reframeId = reframe.id;
@@ -426,19 +427,19 @@ export class ProjectWorkflowOrchestrator
               data: {
                 captionSetId: captionId,
                 reframePlanSetId: reframeId,
-                status: "PROCESSING",
-              },
+                status: "PROCESSING"
+              }
             });
           }
           const [caption, reframe] = await Promise.all([
             this.db.captionSet.findUnique({
               where: { id: captionId! },
-              include: { job: true },
+              include: { job: true }
             }),
             this.db.reframePlanSet.findUnique({
               where: { id: reframeId! },
-              include: { job: true },
-            }),
+              include: { job: true }
+            })
           ]);
           if (this.failed(caption) || this.failed(reframe)) {
             await this.db.projectWorkflowClip.update({
@@ -448,15 +449,15 @@ export class ProjectWorkflowOrchestrator
                 failureCode:
                   caption?.failureCode ??
                   reframe?.failureCode ??
-                  "CLIP_ENRICHMENT_FAILED",
-              },
+                  "CLIP_ENRICHMENT_FAILED"
+              }
             });
             await this.fail(
               runId,
               "CLIP_ENRICHMENT",
               caption?.failureCode ??
                 reframe?.failureCode ??
-                "CLIP_ENRICHMENT_FAILED",
+                "CLIP_ENRICHMENT_FAILED"
             );
             return;
           }
@@ -470,18 +471,18 @@ export class ProjectWorkflowOrchestrator
               {
                 captionSetId: captionId,
                 reframePlanSetId: reframeId,
-                presentationProfile: run.presentationProfile,
-              },
+                presentationProfile: run.presentationProfile
+              }
             );
             enhancedId = value.id;
             await this.db.projectWorkflowClip.update({
               where: { id: item.id },
-              data: { enhancedCompositionSetId: enhancedId },
+              data: { enhancedCompositionSetId: enhancedId }
             });
           }
           const output = await this.db.enhancedCompositionSet.findUnique({
             where: { id: enhancedId },
-            include: { job: true, video: true },
+            include: { job: true, video: true }
           });
           if (this.failed(output)) {
             await this.db.projectWorkflowClip.update({
@@ -489,31 +490,36 @@ export class ProjectWorkflowOrchestrator
               data: {
                 status: "FAILED",
                 failureCode:
-                  output?.failureCode ?? "ENHANCED_COMPOSITION_FAILED",
-              },
+                  output?.failureCode ?? "ENHANCED_COMPOSITION_FAILED"
+              }
             });
             await this.fail(
               runId,
               "ENHANCED_COMPOSITION",
               output?.failureCode ?? "ENHANCED_COMPOSITION_FAILED",
-              output?.failureMessage,
+              output?.failureMessage
             );
             return;
           }
-          if (output?.status === "READY" && output.video){
-            await this.usage?.meterOutput(run.workspaceId,item.id,output.id,output.video.durationMs);
+          if (output?.status === "READY" && output.video) {
+            await this.usage?.meterOutput(
+              run.workspaceId,
+              item.id,
+              output.id,
+              output.video.durationMs
+            );
             await this.db.projectWorkflowClip.update({
               where: { id: item.id },
-              data: { status: "READY", failureCode: null },
+              data: { status: "READY", failureCode: null }
             });
           }
         }
         const counts = await this.db.projectWorkflowClip.groupBy({
             by: ["status"],
             where: { workflowRunId: runId },
-            _count: true,
+            _count: true
           }),
-          ready = counts.find((value) => value.status === "READY")?._count ?? 0;
+          ready = counts.find(value => value.status === "READY")?._count ?? 0;
         if (ready === tracked.length) {
           const now = new Date();
           await this.db.projectWorkflowRun.update({
@@ -525,20 +531,20 @@ export class ProjectWorkflowOrchestrator
               completedAt: now,
               failureStage: null,
               failureCode: null,
-              failureMessage: null,
-            },
+              failureMessage: null
+            }
           });
           await this.db.project.update({
             where: { id: run.projectId },
-            data: { status: "COMPLETED" },
+            data: { status: "COMPLETED" }
           });
           return;
         }
         await this.wait(
           runId,
-          tracked.some((item) => item.enhancedCompositionSetId)
+          tracked.some(item => item.enhancedCompositionSetId)
             ? "ENHANCED_COMPOSITION"
-            : "CLIP_ENRICHMENT",
+            : "CLIP_ENRICHMENT"
         );
         return;
       } catch (error) {
@@ -550,11 +556,11 @@ export class ProjectWorkflowOrchestrator
           runId,
           (
             await this.db.projectWorkflowRun.findUniqueOrThrow({
-              where: { id: runId },
+              where: { id: runId }
             })
           ).currentStage,
           code,
-          error instanceof Error ? error.message : null,
+          error instanceof Error ? error.message : null
         );
         return;
       }

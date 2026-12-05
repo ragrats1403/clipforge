@@ -1,9 +1,7 @@
-import{createHmac}from'node:crypto';
 import{expect,type Page}from'@playwright/test';
 import{actionLink}from'./mailpit.js';
-const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-function decode(value:string){let bits='';for(const char of value.replace(/=+$/,'').toUpperCase()){const index=alphabet.indexOf(char);if(index<0)throw new Error('Invalid test authenticator secret');bits+=index.toString(2).padStart(5,'0')}const bytes=[];for(let index=0;index+8<=bits.length;index+=8)bytes.push(Number.parseInt(bits.slice(index,index+8),2));return Buffer.from(bytes)}
-export function totp(secret:string,offset=0){const step=Math.floor(Date.now()/30_000)+offset,counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(step));const hash=createHmac('sha1',decode(secret)).update(counter).digest(),position=hash[19]!&15,value=(hash.readUInt32BE(position)&0x7fffffff)%1_000_000;return value.toString().padStart(6,'0')}
+import{totp}from'./totp.mjs';
+export{totp}from'./totp.mjs';
 export async function waitForFreshTotp(secret:string){const delay=30_000-(Date.now()%30_000)+150;await new Promise(resolve=>setTimeout(resolve,delay));return totp(secret)}
 export async function enrollMfa(page:Page){await expect(page.getByRole('heading',{name:'Secure your account'})).toBeVisible();const secret=(await page.locator('code').textContent())!.trim();await page.getByLabel('Six-digit code').fill(totp(secret));await page.getByRole('button',{name:'Verify authenticator'}).click();await expect(page.getByRole('heading',{name:'Save your recovery codes'})).toBeVisible();const recoveryCodes=(await page.locator('pre').textContent())!.trim().split(/\s+/);await page.getByLabel('I saved these recovery codes').check();await page.getByRole('button',{name:'Finish setup'}).click();await expect(page.getByRole('heading',{name:'Projects',exact:true})).toBeVisible();return{secret,recoveryCodes}}
 export async function verifyMfa(page:Page,secret:string){await expect(page.getByRole('heading',{name:'Two-factor verification'})).toBeVisible();await page.getByLabel('Six-digit code').fill(totp(secret));await page.getByRole('button',{name:'Verify',exact:true}).click();await expect(page.getByRole('heading',{name:'Projects',exact:true})).toBeVisible()}

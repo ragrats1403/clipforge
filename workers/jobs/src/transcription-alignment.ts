@@ -6,8 +6,10 @@ import {ALIGNMENT_RECOVERY_VERSION,recoverTranscriptAlignment,TranscriptionError
 import {runProcess,localMediaInputArgs} from '@clip/video-engine';
 import type {ObjectStorageProvider} from '@clip/storage';
 import {StaleClaimError} from './services.js';
+import type {MediaOperationBroker} from '@clip/video-engine/isolated-media';
+import {materializeIsolatedMedia} from './media-output.js';
 
-export async function recoverWhisperAlignment(input:{db:PrismaClient;objects:ObjectStorageProvider;provider:TranscriptionProvider;claim:{jobId:string;workspaceId:string;assetId:string;transcriptId:string;attemptId:string};scratch:string;audioPath:string;audioSha256:string;sourceSha256:string;original:ProviderTranscript;durationMs:number;ffmpegPath:string;processTimeoutMs:number;assertOwnership:()=>Promise<void>;signal?:AbortSignal}):Promise<{result:ProviderTranscript;evidenceArtifactIds:string[]}>{
+export async function recoverWhisperAlignment(input:{db:PrismaClient;objects:ObjectStorageProvider;provider:TranscriptionProvider;claim:{jobId:string;workspaceId:string;assetId:string;transcriptId:string;attemptId:string};scratch:string;audioPath:string;audioSha256:string;sourceSha256:string;original:ProviderTranscript;durationMs:number;ffmpegPath:string;processTimeoutMs:number;assertOwnership:()=>Promise<void>;mediaBroker?:MediaOperationBroker;audioArtifactId?:string;signal?:AbortSignal}):Promise<{result:ProviderTranscript;evidenceArtifactIds:string[]}>{
  const {claim}=input,ids:string[]=[],cropHashes=new Map<string,string>();let sequence=0,regionSequence=0;
  const signal=AbortSignal.any([...(input.signal?[input.signal]:[]),AbortSignal.timeout(120000)]);
  const evidence=async(value:AlignmentEvidence)=>{
@@ -26,7 +28,7 @@ export async function recoverWhisperAlignment(input:{db:PrismaClient;objects:Obj
    await input.assertOwnership();signal.throwIfAborted();
    const path=join(input.scratch,`alignment-${regionSequence++}.flac`);
    // The canonical audio is 16 kHz. Integer sample offsets avoid seek/rounding drift.
-   await runProcess(input.ffmpegPath,['-nostdin','-y','-v','error',...localMediaInputArgs(input.audioPath),'-af',`atrim=start_sample=${startMs*16}:end_sample=${endMs*16},asetpts=PTS-STARTPTS`,'-ac','1','-ar','16000','-c:a','flac',path],{timeoutMs:input.processTimeoutMs,signal,maxOutputBytes:262144});
+   if(input.mediaBroker){if(!input.audioArtifactId)throw new Error('ISOLATED_AUDIO_ARTIFACT_REQUIRED');await materializeIsolatedMedia(input.objects,input.mediaBroker,{operation:'audio-window',workspaceId:claim.workspaceId,assetId:claim.assetId,attemptId:claim.attemptId,sha256:input.audioSha256,artifactId:input.audioArtifactId,startMs,endMs,timeoutMs:input.processTimeoutMs},path,signal);}else await runProcess(input.ffmpegPath,['-nostdin','-y','-v','error',...localMediaInputArgs(input.audioPath),'-af',`atrim=start_sample=${startMs*16}:end_sample=${endMs*16},asetpts=PTS-STARTPTS`,'-ac','1','-ar','16000','-c:a','flac',path],{timeoutMs:input.processTimeoutMs,signal,maxOutputBytes:262144});
    cropHashes.set(`${startMs}:${endMs}`,createHash('sha256').update(await readFile(path)).digest('hex'));
    return input.provider.transcribe({audioPath:path,contentType:'audio/flac',durationMs:endMs-startMs},signal);
   },evidence,signal);

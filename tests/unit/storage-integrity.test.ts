@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -26,4 +26,13 @@ it('makes declared checksum a required signed header rather than an unenforced q
  const url=new URL(await storage.createSignedUploadUrl('source','video/mp4',60,'0'.repeat(64)));
  expect(url.searchParams.get('X-Amz-SignedHeaders')).toContain('x-amz-checksum-sha256');
  expect(url.searchParams.has('x-amz-checksum-sha256')).toBe(false);
+});
+it('forwards cancellation to artifact publication and cleanup storage requests',async()=>{
+ root=await mkdtemp(join(tmpdir(),'clip-storage-cancel-'));const path=join(root,'output');await writeFile(path,'output');
+ const send=vi.spyOn(S3Client.prototype,'send').mockImplementation(async command=>{
+  const body=(command as {input:{Body?:Readable}}).input.Body;body?.destroy();return{} as never;
+ });
+ const signal=new AbortController().signal;
+ await storage.putFile('attempt-owned',path,'audio/flac',signal);await storage.deleteObject('attempt-owned',signal);
+ expect(send.mock.calls[0]![1]).toEqual({abortSignal:signal});expect(send.mock.calls[1]![1]).toEqual({abortSignal:signal});
 });

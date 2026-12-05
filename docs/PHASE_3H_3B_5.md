@@ -171,3 +171,86 @@ Final staged diff and Gitleaks scan passed before the focused local commit.
 No unrelated files staged. The resulting exact commit SHA is reported in the
 task completion message and becomes the proposed approved_revision only after
 separate review, authorized push, remote CI and transfer approval.
+
+## Approved push and remote validation — 2026-10-27
+
+Commit df4f1de25013cbb4269546260cf8b571b9b11c37 was pushed normally to private
+ragrats1403/clipforge main after explicit user approval. Parent exactly matched
+remote main1ac84b9f2a2ee191586404cf0ca636c1a83d3210. Exactly the five reviewed
+files; all prior uncommitted work preserved. Local/remote main match approved SHA.
+Private repository badge verified through authenticated GitHub UI.
+
+Committed Git evidence blob rehashed before push: exact reviewed90c73603... hash.
+Unchanged original lock, Web/Migrate refs, new API/worker digests and statuses,
+deploymentAuthorized=false and historical workflowConclusion=failure confirmed.
+One-commit Gitleaks scan PASS. All three scanner-boundary checks reran locally
+and PASS: exact exception allowed, different value/path detected. Exception still
+requires generic-api-key rule AND exact lock path AND exact Git-SHA value.
+
+CI: https://github.com/ragrats1403/clipforge/actions/runs/40392503010
+Hosted result **SUCCESS**, total duration **4m 9s**, validate job **4m 4s**.
+Unit suite: **543 PASS**, 44 files, zero unit failures/skips. Directly observed
+new V2 lock tests **11 PASS** and selective-release tests **38 PASS**.
+Isolated integration: **168 PASS, 10 intentional provider skips**; 29 files passed,
+four skipped (33 total). Security-concurrency file **22 PASS**, MFA core **2 PASS**
+directly observed. No unexpected skips or unhandled-rejection failures reported.
+Prisma validation, TypeScript, ESLint and production application/shared-package
+builds PASS (build step28s). Full maintained unit/integration commands ran without
+scenario filters. One nonblocking GitHub annotation warns that pinned Node20
+actions are forced onto Node24; no action versions changed in this approval.
+Screenshot: ignored .deploy-test-3h3b5/remote-ci-success.png.
+
+IMPORTANT coverage distinction:
+standard ci.yml does not invoke Gitleaks itself or the three standalone scanner
+boundary checks. Those are local executed evidence, not hosted test claims.
+Maintained unit tests, including lock/selective-release regressions, and full
+isolated integration are executed by standard CI without hidden filters.
+
+Read-only GitHub variable inspection confirmed GAR_TRANSFER_ENABLED=false and
+GHCR_PUBLISH_ENABLED=false. No gate value was modified. Transfer workflow remains
+manual-only, fixed repository/actor/main identity, approved revision/file/checksum
+inputs, ephemeral GITHUB_TOKEN contents/read+packages/read+id-token/write, existing
+WIF provider, fixed private GAR destination, exact source/config/index checks,
+preserve-digests copy, destination verification and immutable-tag collision refusal.
+No compute start/deploy commands. No transfer or publication executed here.
+Fresh read-only gcloud describe confirmed clipforge-staging **TERMINATED**,
+lastStartTimestamp2026-10-25T09:56:55.896-07:00 and
+lastStopTimestamp2026-10-25T10:21:57.694-07:00 unchanged. No VM mutation or database
+access. Recorded prior scoped WIF identity/provider retained; real authentication,
+registry privacy and tag checks remain prerequisites of a future authorized run.
+
+Future separately approved transfer inputs:
+```text
+approved_revision: df4f1de25013cbb4269546260cf8b571b9b11c37
+release_lock_file: infrastructure/releases/private-mail-api-worker.lock.json
+approved_evidence_sha256: 90c73603932e51d5968e9a716f57441a29c25712739c6e5d556fa144fab261b4
+image_selection: api-worker
+```
+Requires successful exact-SHA CI, separate one-run transfer approval, current
+private registry/auth/federation/tag preflight and separately authorized gate
+activation. These inputs do not authorize deployment or a VM restart.
+Post-CI documentation is local/uncommitted/unpushed; no additional commit allowed.
+
+Push and standard CI verification: **PASS**. Transfer configuration/committed
+release is ready for separately authorized preflight and execution. Scanner
+boundary validation is local-only, explicitly not claimed as hosted coverage.
+No image digest, historical failure result, transfer status or deployment flag
+changed during this push. No further commit, push or workflow execution performed.
+
+## Subsequent separately authorized transfer — Phase 3H.3B.6
+
+The user subsequently approved ONE selective API/worker GAR transfer at df4f1de.
+Run https://github.com/ragrats1403/clipforge/actions/runs/40397904883 succeeded
+in1m18s (job1m12s). Actual MIRROR_VERIFIED artifact and independent authenticated
+four-image destination metadata/config checks confirm exact OCI index and
+Linux AMD64 integrity, per-image revisions and private IAM. Web/Migrate retained;
+previous complete rollback release preserved. New evidence is separate:
+`infrastructure/releases/private-mail-api-worker.gar-transfer.json`.
+
+Detailed source/destination digests, sizes, actual evidence and limitations:
+`docs/PHASE_3H_3B_6.md`. Gate restored and saved GAR_TRANSFER_ENABLED=false;
+GHCR publishing remains false. VM remains TERMINATED. No deployment or runtime
+verification. Original committed preparation lock/evidence remains unchanged;
+no commit/push performed for this transfer report. Silo runtime compatibility,
+Ollama alias adoption and private Mailpit/runtime acceptance still require
+separate controlled recovery authorization.

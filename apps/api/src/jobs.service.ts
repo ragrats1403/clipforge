@@ -6,14 +6,14 @@ import {
   OutboxStatus,
   StageStatus,
   type PrismaClient,
-  type WorkspaceRole,
+  type WorkspaceRole
 } from "@clip/database";
 import {
   canOperateJob,
   DomainError,
   STAGES,
   syntheticInputSchema,
-  type SyntheticInput,
+  type SyntheticInput
 } from "@clip/shared";
 import type { ObjectStorageProvider } from "@clip/storage";
 import type { Principal } from "./security.js";
@@ -23,15 +23,15 @@ export class JobsService {
   constructor(
     @Inject("PRISMA") private readonly prisma: PrismaClient,
     @Inject("STORAGE") private readonly storage: ObjectStorageProvider,
-    @Inject("CONFIG") private readonly config: AppConfig,
+    @Inject("CONFIG") private readonly config: AppConfig
   ) {}
 
   private async membership(principal: Principal): Promise<WorkspaceRole> {
     const membership = await this.prisma.workspaceMember.findFirst({
       where: {
         workspaceId: principal.workspaceId,
-        user: { externalId: principal.externalUserId },
-      },
+        user: { externalId: principal.externalUserId }
+      }
     });
     if (!membership) throw new NotFoundException("Resource not found");
     return membership.role;
@@ -39,7 +39,7 @@ export class JobsService {
   private async authorizedJob(principal: Principal, jobId: string) {
     await this.membership(principal);
     const job = await this.prisma.processingJob.findFirst({
-      where: { id: jobId, workspaceId: principal.workspaceId },
+      where: { id: jobId, workspaceId: principal.workspaceId }
     });
     if (!job) throw new NotFoundException("Resource not found");
     return job;
@@ -52,7 +52,7 @@ export class JobsService {
     const role = await this.membership(principal);
     this.requireWrite(role);
     const input = syntheticInputSchema.parse(rawInput);
-    const jobId = await this.prisma.$transaction(async (tx) => {
+    const jobId = await this.prisma.$transaction(async tx => {
       const job = await tx.processingJob.create({
         data: {
           workspaceId: principal.workspaceId,
@@ -64,10 +64,10 @@ export class JobsService {
           stages: {
             create: STAGES.map(({ key }) => ({
               key,
-              status: StageStatus.PENDING,
-            })),
-          },
-        },
+              status: StageStatus.PENDING
+            }))
+          }
+        }
       });
       await tx.outboxEvent.create({
         data: {
@@ -77,9 +77,9 @@ export class JobsService {
           payload: {
             jobId: job.id,
             workspaceId: job.workspaceId,
-            jobType: job.type,
-          },
-        },
+            jobType: job.type
+          }
+        }
       });
       return job.id;
     });
@@ -92,8 +92,8 @@ export class JobsService {
       include: {
         stages: { orderBy: { createdAt: "asc" } },
         attempts: { orderBy: { attemptNumber: "asc" } },
-        artifacts: true,
-      },
+        artifacts: true
+      }
     });
     return serializeJob(job);
   }
@@ -101,20 +101,20 @@ export class JobsService {
     await this.authorizedJob(principal, jobId);
     return this.prisma.jobStage.findMany({
       where: { jobId },
-      orderBy: { createdAt: "asc" },
+      orderBy: { createdAt: "asc" }
     });
   }
   async artifacts(principal: Principal, jobId: string) {
     await this.authorizedJob(principal, jobId);
     const rows = await this.prisma.artifact.findMany({
-      where: { jobId, workspaceId: principal.workspaceId },
+      where: { jobId, workspaceId: principal.workspaceId }
     });
     return rows.map(serializeArtifact);
   }
   async signedUrl(principal: Principal, jobId: string, artifactId: string) {
     await this.authorizedJob(principal, jobId);
     const artifact = await this.prisma.artifact.findFirst({
-      where: { id: artifactId, jobId, workspaceId: principal.workspaceId },
+      where: { id: artifactId, jobId, workspaceId: principal.workspaceId }
     });
     if (!artifact) throw new NotFoundException("Resource not found");
     return {
@@ -122,8 +122,8 @@ export class JobsService {
       url: await this.storage.createSignedDownloadUrl(
         artifact.storageKey,
         `${jobId}.json`,
-        this.config.SIGNED_URL_TTL_SECONDS,
-      ),
+        this.config.SIGNED_URL_TTL_SECONDS
+      )
     };
   }
   async cancel(principal: Principal, jobId: string) {
@@ -136,25 +136,25 @@ export class JobsService {
         initial.status === JobStatus.QUEUED)
     ) {
       const now = new Date();
-      await this.prisma.$transaction(async (tx) => {
+      await this.prisma.$transaction(async tx => {
         const changed = await tx.processingJob.updateMany({
           where: {
             id: jobId,
             workspaceId: principal.workspaceId,
-            status: { in: [JobStatus.CREATED, JobStatus.QUEUED] },
+            status: { in: [JobStatus.CREATED, JobStatus.QUEUED] }
           },
           data: {
             status: JobStatus.CANCELLED,
             cancelRequestedAt: now,
             cancelledAt: now,
             currentAttemptId: null,
-            version: { increment: 1 },
-          },
+            version: { increment: 1 }
+          }
         });
         if (!changed.count) return;
         await tx.jobStage.updateMany({
           where: { jobId, status: StageStatus.PENDING },
-          data: { status: StageStatus.CANCELLED, cancelledAt: now },
+          data: { status: StageStatus.CANCELLED, cancelledAt: now }
         });
         if (initial.clipEditRenderId) {
           await tx.clipEditRender.updateMany({
@@ -162,16 +162,16 @@ export class JobsService {
             data: {
               status: "CANCELLED",
               failureCode: "CANCELLED",
-              failureMessage: "Edit rendering was cancelled",
-            },
+              failureMessage: "Edit rendering was cancelled"
+            }
           });
           await tx.usageReservation.updateMany({
             where: {
               sourceType: "CLIP_EDIT_RENDER",
               sourceId: initial.clipEditRenderId,
-              status: "ACTIVE",
+              status: "ACTIVE"
             },
-            data: { status: "RELEASED", releasedAt: now },
+            data: { status: "RELEASED", releasedAt: now }
           });
         }
       });
@@ -183,24 +183,24 @@ export class JobsService {
         initial.status === JobStatus.QUEUED)
     ) {
       const now = new Date();
-      await this.prisma.$transaction(async (tx) => {
+      await this.prisma.$transaction(async tx => {
         const changed = await tx.processingJob.updateMany({
           where: {
             id: jobId,
-            status: { in: [JobStatus.CREATED, JobStatus.QUEUED] },
+            status: { in: [JobStatus.CREATED, JobStatus.QUEUED] }
           },
           data: {
             status: JobStatus.CANCELLED,
             cancelRequestedAt: now,
             cancelledAt: now,
             currentAttemptId: null,
-            version: { increment: 1 },
-          },
+            version: { increment: 1 }
+          }
         });
         if (!changed.count) return;
         await tx.jobStage.updateMany({
           where: { jobId, status: StageStatus.PENDING },
-          data: { status: StageStatus.CANCELLED, cancelledAt: now },
+          data: { status: StageStatus.CANCELLED, cancelledAt: now }
         });
         if (initial.mediaImportId) {
           await tx.mediaImport.updateMany({
@@ -208,16 +208,16 @@ export class JobsService {
             data: {
               status: "CANCELLED",
               failureCode: "IMPORT_CANCELLED",
-              failureMessage: "URL import was cancelled",
-            },
+              failureMessage: "URL import was cancelled"
+            }
           });
           await tx.usageReservation.updateMany({
             where: {
               sourceType: "MEDIA_IMPORT",
               sourceId: initial.mediaImportId,
-              status: "ACTIVE",
+              status: "ACTIVE"
             },
-            data: { status: "RELEASED", releasedAt: now },
+            data: { status: "RELEASED", releasedAt: now }
           });
         }
       });
@@ -231,20 +231,20 @@ export class JobsService {
           where: {
             id: jobId,
             workspaceId: principal.workspaceId,
-            status: { in: [JobStatus.CREATED, JobStatus.QUEUED] },
+            status: { in: [JobStatus.CREATED, JobStatus.QUEUED] }
           },
           data: {
             status: JobStatus.CANCELLED,
             cancelRequestedAt: now,
             cancelledAt: now,
             currentAttemptId: null,
-            version: { increment: 1 },
-          },
+            version: { increment: 1 }
+          }
         });
         if (updated.count === 1) {
           await this.prisma.jobStage.updateMany({
             where: { jobId, status: StageStatus.PENDING },
-            data: { status: StageStatus.CANCELLED, cancelledAt: now },
+            data: { status: StageStatus.CANCELLED, cancelledAt: now }
           });
           if (job.candidateSetId && job.type === "CLIP_CANDIDATE_GENERATION")
             await this.prisma.candidateSet.updateMany({
@@ -252,8 +252,8 @@ export class JobsService {
               data: {
                 status: "CANCELLED",
                 failureCode: "CANCELLED",
-                failureMessage: "Candidate generation was cancelled",
-              },
+                failureMessage: "Candidate generation was cancelled"
+              }
             });
           if (job.semanticRankingSetId)
             await this.prisma.semanticRankingSet.updateMany({
@@ -261,8 +261,8 @@ export class JobsService {
               data: {
                 status: "CANCELLED",
                 failureCode: "CANCELLED",
-                failureMessage: "Semantic ranking was cancelled",
-              },
+                failureMessage: "Semantic ranking was cancelled"
+              }
             });
           if (job.finalSelectionSetId)
             await this.prisma.finalClipSelectionSet.updateMany({
@@ -270,8 +270,8 @@ export class JobsService {
               data: {
                 status: "CANCELLED",
                 failureCode: "CANCELLED",
-                failureMessage: "Final clip selection was cancelled",
-              },
+                failureMessage: "Final clip selection was cancelled"
+              }
             });
           if (job.clipRenderSetId)
             await this.prisma.clipRenderSet.updateMany({
@@ -279,8 +279,8 @@ export class JobsService {
               data: {
                 status: "CANCELLED",
                 failureCode: "CANCELLED",
-                failureMessage: "Clip rendering was cancelled",
-              },
+                failureMessage: "Clip rendering was cancelled"
+              }
             });
           if (job.captionSetId)
             await this.prisma.captionSet.updateMany({
@@ -288,8 +288,8 @@ export class JobsService {
               data: {
                 status: "CANCELLED",
                 failureCode: "CANCELLED",
-                failureMessage: "Caption generation was cancelled",
-              },
+                failureMessage: "Caption generation was cancelled"
+              }
             });
           if (job.reframePlanSetId)
             await this.prisma.reframePlanSet.updateMany({
@@ -297,8 +297,8 @@ export class JobsService {
               data: {
                 status: "CANCELLED",
                 failureCode: "CANCELLED",
-                failureMessage: "Reframe planning was cancelled",
-              },
+                failureMessage: "Reframe planning was cancelled"
+              }
             });
           if (job.finalCompositionSetId)
             await this.prisma.finalCompositionSet.updateMany({
@@ -306,8 +306,8 @@ export class JobsService {
               data: {
                 status: "CANCELLED",
                 failureCode: "CANCELLED",
-                failureMessage: "Final composition was cancelled",
-              },
+                failureMessage: "Final composition was cancelled"
+              }
             });
           if (job.enhancedCompositionSetId)
             await this.prisma.enhancedCompositionSet.updateMany({
@@ -315,8 +315,8 @@ export class JobsService {
               data: {
                 status: "CANCELLED",
                 failureCode: "CANCELLED",
-                failureMessage: "Enhanced composition was cancelled",
-              },
+                failureMessage: "Enhanced composition was cancelled"
+              }
             });
           return this.get(principal, jobId);
         }
@@ -327,13 +327,13 @@ export class JobsService {
           where: {
             id: jobId,
             status: JobStatus.RUNNING,
-            currentAttemptId: job.currentAttemptId,
+            currentAttemptId: job.currentAttemptId
           },
           data: {
             status: JobStatus.CANCEL_REQUESTED,
             cancelRequestedAt: new Date(),
-            version: { increment: 1 },
-          },
+            version: { increment: 1 }
+          }
         });
         if (updated.count === 1) return this.get(principal, jobId);
         continue;
@@ -346,13 +346,13 @@ export class JobsService {
       throw new DomainError(
         "INVALID_JOB_TRANSITION",
         `Cannot cancel job in ${job.status}`,
-        409,
+        409
       );
     }
     throw new DomainError(
       "CONCURRENT_MODIFICATION",
       "Job changed concurrently while cancellation was requested",
-      409,
+      409
     );
   }
   async retry(principal: Principal, jobId: string) {
@@ -363,21 +363,21 @@ export class JobsService {
       throw new DomainError(
         "INVALID_JOB_TRANSITION",
         `Cannot retry job in ${job.status}`,
-        409,
+        409
       );
     if (job.retryCount >= job.maxRetries)
       throw new DomainError(
         "RETRY_LIMIT_EXCEEDED",
         "Retry limit exceeded",
-        409,
+        409
       );
     if (job.type === "CLIP_EDIT_RENDERING") {
-      await this.prisma.$transaction(async (tx) => {
+      await this.prisma.$transaction(async tx => {
         const changed = await tx.processingJob.updateMany({
           where: {
             id: jobId,
             status: JobStatus.FAILED,
-            retryCount: job.retryCount,
+            retryCount: job.retryCount
           },
           data: {
             status: JobStatus.QUEUED,
@@ -386,14 +386,14 @@ export class JobsService {
             failedAt: null,
             lastErrorCode: null,
             lastErrorMessage: null,
-            version: { increment: 1 },
-          },
+            version: { increment: 1 }
+          }
         });
         if (!changed.count)
           throw new DomainError(
             "CONCURRENT_MODIFICATION",
             "Job changed concurrently",
-            409,
+            409
           );
         await tx.jobStage.updateMany({
           where: { jobId, status: { not: StageStatus.CANCELLED } },
@@ -404,8 +404,8 @@ export class JobsService {
             completedAt: null,
             failedAt: null,
             errorCode: null,
-            errorMessage: null,
-          },
+            errorMessage: null
+          }
         });
         if (job.clipEditRenderId)
           await tx.clipEditRender.updateMany({
@@ -413,8 +413,8 @@ export class JobsService {
             data: {
               status: "BUILDING",
               failureCode: null,
-              failureMessage: null,
-            },
+              failureMessage: null
+            }
           });
         const input = job.input as {
           revisionId: string;
@@ -431,21 +431,21 @@ export class JobsService {
               assetId: job.videoAssetId,
               revisionId: input.revisionId,
               clipEditRenderId: input.clipEditRenderId,
-              jobType: "CLIP_EDIT_RENDERING",
+              jobType: "CLIP_EDIT_RENDERING"
             },
-            status: OutboxStatus.PENDING,
-          },
+            status: OutboxStatus.PENDING
+          }
         });
       });
       return this.get(principal, jobId);
     }
     if (job.type === "MEDIA_URL_IMPORT") {
-      await this.prisma.$transaction(async (tx) => {
+      await this.prisma.$transaction(async tx => {
         const changed = await tx.processingJob.updateMany({
           where: {
             id: jobId,
             status: JobStatus.FAILED,
-            retryCount: job.retryCount,
+            retryCount: job.retryCount
           },
           data: {
             status: JobStatus.QUEUED,
@@ -455,14 +455,14 @@ export class JobsService {
             lastErrorCode: null,
             lastErrorMessage: null,
             currentAttemptId: null,
-            version: { increment: 1 },
-          },
+            version: { increment: 1 }
+          }
         });
         if (!changed.count)
           throw new DomainError(
             "CONCURRENT_MODIFICATION",
             "Job changed concurrently",
-            409,
+            409
           );
         await tx.jobStage.updateMany({
           where: { jobId, status: { not: StageStatus.CANCELLED } },
@@ -473,8 +473,8 @@ export class JobsService {
             completedAt: null,
             failedAt: null,
             errorCode: null,
-            errorMessage: null,
-          },
+            errorMessage: null
+          }
         });
         if (job.mediaImportId) {
           await tx.mediaImport.updateMany({
@@ -485,14 +485,14 @@ export class JobsService {
               expectedBytes: null,
               failureCode: null,
               failureMessage: null,
-              completedAt: null,
-            },
+              completedAt: null
+            }
           });
           await tx.usageReservation.updateMany({
             where: {
               sourceType: "MEDIA_IMPORT",
               sourceId: job.mediaImportId,
-              status: "RELEASED",
+              status: "RELEASED"
             },
             data: {
               status: "ACTIVE",
@@ -500,9 +500,9 @@ export class JobsService {
               settledAt: null,
               expiresAt: new Date(
                 Date.now() +
-                  this.config.USAGE_UPLOAD_RESERVATION_TTL_SECONDS * 1000,
-              ),
-            },
+                  this.config.USAGE_UPLOAD_RESERVATION_TTL_SECONDS * 1000
+              )
+            }
           });
           await tx.outboxEvent.create({
             data: {
@@ -513,21 +513,21 @@ export class JobsService {
                 jobId,
                 workspaceId: job.workspaceId,
                 importId: job.mediaImportId,
-                jobType: "MEDIA_URL_IMPORT",
+                jobType: "MEDIA_URL_IMPORT"
               },
-              status: OutboxStatus.PENDING,
-            },
+              status: OutboxStatus.PENDING
+            }
           });
         }
       });
       return this.get(principal, jobId);
     }
-    await this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async tx => {
       const updated = await tx.processingJob.updateMany({
         where: {
           id: jobId,
           status: JobStatus.FAILED,
-          retryCount: job.retryCount,
+          retryCount: job.retryCount
         },
         data: {
           status: JobStatus.QUEUED,
@@ -536,14 +536,14 @@ export class JobsService {
           failedAt: null,
           lastErrorCode: null,
           lastErrorMessage: null,
-          version: { increment: 1 },
-        },
+          version: { increment: 1 }
+        }
       });
       if (updated.count !== 1)
         throw new DomainError(
           "CONCURRENT_MODIFICATION",
           "Job changed concurrently",
-          409,
+          409
         );
       await tx.jobStage.updateMany({
         where: { jobId, status: StageStatus.FAILED },
@@ -553,8 +553,8 @@ export class JobsService {
           startedAt: null,
           failedAt: null,
           errorCode: null,
-          errorMessage: null,
-        },
+          errorMessage: null
+        }
       });
       if (job.type === "SEMANTIC_RANKING")
         await tx.jobStage.updateMany({
@@ -566,53 +566,53 @@ export class JobsService {
             completedAt: null,
             failedAt: null,
             errorCode: null,
-            errorMessage: null,
-          },
+            errorMessage: null
+          }
         });
       if (job.transcriptId)
         await tx.transcript.updateMany({
           where: { id: job.transcriptId, status: "FAILED" },
-          data: { status: "BUILDING", failureCode: null, failureMessage: null },
+          data: { status: "BUILDING", failureCode: null, failureMessage: null }
         });
       if (job.candidateSetId)
         await tx.candidateSet.updateMany({
           where: { id: job.candidateSetId, status: "FAILED" },
-          data: { status: "BUILDING", failureCode: null, failureMessage: null },
+          data: { status: "BUILDING", failureCode: null, failureMessage: null }
         });
       if (job.semanticRankingSetId)
         await tx.semanticRankingSet.updateMany({
           where: { id: job.semanticRankingSetId, status: "FAILED" },
-          data: { status: "BUILDING", failureCode: null, failureMessage: null },
+          data: { status: "BUILDING", failureCode: null, failureMessage: null }
         });
       if (job.finalSelectionSetId)
         await tx.finalClipSelectionSet.updateMany({
           where: { id: job.finalSelectionSetId, status: "FAILED" },
-          data: { status: "BUILDING", failureCode: null, failureMessage: null },
+          data: { status: "BUILDING", failureCode: null, failureMessage: null }
         });
       if (job.clipRenderSetId)
         await tx.clipRenderSet.updateMany({
           where: { id: job.clipRenderSetId, status: "FAILED" },
-          data: { status: "BUILDING", failureCode: null, failureMessage: null },
+          data: { status: "BUILDING", failureCode: null, failureMessage: null }
         });
       if (job.captionSetId)
         await tx.captionSet.updateMany({
           where: { id: job.captionSetId, status: "FAILED" },
-          data: { status: "BUILDING", failureCode: null, failureMessage: null },
+          data: { status: "BUILDING", failureCode: null, failureMessage: null }
         });
       if (job.reframePlanSetId)
         await tx.reframePlanSet.updateMany({
           where: { id: job.reframePlanSetId, status: "FAILED" },
-          data: { status: "BUILDING", failureCode: null, failureMessage: null },
+          data: { status: "BUILDING", failureCode: null, failureMessage: null }
         });
       if (job.finalCompositionSetId)
         await tx.finalCompositionSet.updateMany({
           where: { id: job.finalCompositionSetId, status: "FAILED" },
-          data: { status: "BUILDING", failureCode: null, failureMessage: null },
+          data: { status: "BUILDING", failureCode: null, failureMessage: null }
         });
       if (job.enhancedCompositionSetId)
         await tx.enhancedCompositionSet.updateMany({
           where: { id: job.enhancedCompositionSetId, status: "FAILED" },
-          data: { status: "BUILDING", failureCode: null, failureMessage: null },
+          data: { status: "BUILDING", failureCode: null, failureMessage: null }
         });
       if (job.type === "MEDIA_INGESTION" && job.videoAssetId)
         await tx.videoAsset.updateMany({
@@ -620,8 +620,8 @@ export class JobsService {
           data: {
             status: "INSPECTING",
             failureCode: null,
-            failureMessage: null,
-          },
+            failureMessage: null
+          }
         });
       if (job.type === "ENHANCED_VIDEO_COMPOSITION") {
         const enhancedInput = job.input as {
@@ -639,8 +639,8 @@ export class JobsService {
             completedAt: null,
             failedAt: null,
             errorCode: null,
-            errorMessage: null,
-          },
+            errorMessage: null
+          }
         });
         await tx.outboxEvent.create({
           data: {
@@ -655,10 +655,10 @@ export class JobsService {
               captionSetId: enhancedInput.captionSetId,
               reframePlanSetId: enhancedInput.reframePlanSetId,
               enhancedCompositionSetId: enhancedInput.enhancedCompositionSetId,
-              jobType: "ENHANCED_VIDEO_COMPOSITION",
+              jobType: "ENHANCED_VIDEO_COMPOSITION"
             },
-            status: OutboxStatus.PENDING,
-          },
+            status: OutboxStatus.PENDING
+          }
         });
         return;
       }
@@ -678,8 +678,8 @@ export class JobsService {
             completedAt: null,
             failedAt: null,
             errorCode: null,
-            errorMessage: null,
-          },
+            errorMessage: null
+          }
         });
         await tx.outboxEvent.create({
           data: {
@@ -694,10 +694,10 @@ export class JobsService {
               captionSetId: compositionInput.captionSetId,
               reframePlanSetId: compositionInput.reframePlanSetId,
               finalCompositionSetId: compositionInput.finalCompositionSetId,
-              jobType: "FINAL_VIDEO_COMPOSITION",
+              jobType: "FINAL_VIDEO_COMPOSITION"
             },
-            status: OutboxStatus.PENDING,
-          },
+            status: OutboxStatus.PENDING
+          }
         });
         return;
       }
@@ -715,8 +715,8 @@ export class JobsService {
             completedAt: null,
             failedAt: null,
             errorCode: null,
-            errorMessage: null,
-          },
+            errorMessage: null
+          }
         });
         await tx.outboxEvent.create({
           data: {
@@ -729,10 +729,10 @@ export class JobsService {
               assetId: job.videoAssetId,
               renderedClipId: input.renderedClipId,
               reframePlanSetId: input.reframePlanSetId,
-              jobType: "VIDEO_REFRAME_PLANNING",
+              jobType: "VIDEO_REFRAME_PLANNING"
             },
-            status: OutboxStatus.PENDING,
-          },
+            status: OutboxStatus.PENDING
+          }
         });
         return;
       }
@@ -752,8 +752,8 @@ export class JobsService {
             completedAt: null,
             failedAt: null,
             errorCode: null,
-            errorMessage: null,
-          },
+            errorMessage: null
+          }
         });
         await tx.outboxEvent.create({
           data: {
@@ -768,10 +768,10 @@ export class JobsService {
               renderedClipId: captionInput.renderedClipId,
               transcriptId: captionInput.transcriptId,
               captionSetId: captionInput.captionSetId,
-              jobType: "CAPTION_GENERATION",
+              jobType: "CAPTION_GENERATION"
             },
-            status: OutboxStatus.PENDING,
-          },
+            status: OutboxStatus.PENDING
+          }
         });
         return;
       }
@@ -791,10 +791,10 @@ export class JobsService {
               assetId: job.videoAssetId,
               selectionSetId: renderInput.selectionSetId,
               renderSetId: renderInput.renderSetId,
-              jobType: "FINAL_CLIP_RENDERING",
+              jobType: "FINAL_CLIP_RENDERING"
             },
-            status: OutboxStatus.PENDING,
-          },
+            status: OutboxStatus.PENDING
+          }
         });
         return;
       }
@@ -814,7 +814,7 @@ export class JobsService {
               candidateSetId: input.candidateSetId,
               rankingSetId: input.rankingSetId,
               selectionSetId: job.finalSelectionSetId,
-              jobType: job.type,
+              jobType: job.type
             }
           : job.type === "SEMANTIC_RANKING"
             ? {
@@ -824,7 +824,7 @@ export class JobsService {
                 transcriptId: input.transcriptId,
                 candidateSetId: input.candidateSetId,
                 rankingSetId: job.semanticRankingSetId,
-                jobType: job.type,
+                jobType: job.type
               }
             : job.type === "CLIP_CANDIDATE_GENERATION"
               ? {
@@ -833,7 +833,7 @@ export class JobsService {
                   assetId: job.videoAssetId,
                   transcriptId: input.transcriptId,
                   candidateSetId: job.candidateSetId,
-                  jobType: job.type,
+                  jobType: job.type
                 }
               : job.type === "TRANSCRIPTION"
                 ? {
@@ -841,14 +841,14 @@ export class JobsService {
                     workspaceId: job.workspaceId,
                     assetId: job.videoAssetId,
                     transcriptId: job.transcriptId,
-                    jobType: job.type,
+                    jobType: job.type
                   }
                 : job.type === "MEDIA_INGESTION"
                   ? {
                       jobId,
                       workspaceId: job.workspaceId,
                       assetId: job.videoAssetId,
-                      jobType: job.type,
+                      jobType: job.type
                     }
                   : { jobId, workspaceId: job.workspaceId, jobType: job.type };
       await tx.outboxEvent.create({
@@ -874,8 +874,8 @@ export class JobsService {
                       ? "media.ingestion.queued.v1"
                       : "synthetic.job.queued.v1",
           payload,
-          status: OutboxStatus.PENDING,
-        },
+          status: OutboxStatus.PENDING
+        }
       });
     });
     return this.get(principal, jobId);

@@ -1,0 +1,7 @@
+**
+!workers/
+!workers/media-isolation/
+!workers/media-isolation/isolated_daemon.py
+!tests/
+!tests/native/
+!tests/native/prove_isolated_daemon.py

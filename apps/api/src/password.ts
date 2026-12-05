@@ -1,4 +1,4 @@
-import { Algorithm, hash, verify } from '@node-rs/argon2';
+import { Algorithm, hash, verify } from "@node-rs/argon2";
 
 const passwordOptions = {
   algorithm: Algorithm.Argon2id,

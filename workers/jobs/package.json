@@ -6,7 +6,8 @@
     "dev": "tsx watch src/main.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "start:media-broker": "node dist/media-broker-main.js"
   },
   "dependencies": {
     "@clip/ai-engine": "workspace:*",

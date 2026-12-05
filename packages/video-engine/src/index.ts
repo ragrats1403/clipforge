@@ -116,7 +116,8 @@ export function manualStaticEditCrop(centerX:number,centerY:number,sourceWidth:n
   if(!Number.isFinite(centerX)||!Number.isFinite(centerY)||centerX<0||centerX>1||centerY<0||centerY>1||durationMs<=0)throw new MediaValidationError('EDIT_CROP_INVALID','Manual crop inputs are invalid');
   const even=(value:number)=>Math.max(2,Math.floor(value/2)*2);let width:number,height:number;
   if(sourceWidth/sourceHeight>targetWidth/targetHeight){height=even(sourceHeight);width=even(height*targetWidth/targetHeight);}else{width=even(sourceWidth);height=even(width*targetHeight/targetWidth);}
-  const x=even(Math.max(0,Math.min(sourceWidth-width,centerX*sourceWidth-width/2))),y=even(Math.max(0,Math.min(sourceHeight-height,centerY*sourceHeight-height/2))),frame={cropX:x,cropY:y,cropWidth:width,cropHeight:height};
+  const position=(value:number)=>Math.floor(Math.max(0,value)/2)*2;
+  const x=position(Math.min(sourceWidth-width,centerX*sourceWidth-width/2)),y=position(Math.min(sourceHeight-height,centerY*sourceHeight-height/2)),frame={cropX:x,cropY:y,cropWidth:width,cropHeight:height};
   return[{timestampMs:0,...frame},{timestampMs:durationMs,...frame}];
 }
 export function buildClipEditRenderArgs(input:string,assPath:string|undefined,output:string,trimStartMs:number,trimEndMs:number,hasAudio:boolean,sourceWidth:number,sourceHeight:number,keyframes:readonly CompositionKeyframe[],profile:FinalCompositionProfile):string[]{

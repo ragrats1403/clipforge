@@ -1,0 +1,69 @@
+# Private GCE only. Last overlay, after production/google/private-mail/media-isolation.
+# No default app digests: a newly verified release must supply every component.
+services:
+  postgres: {restart: "no", pull_policy: never}
+  redis: {restart: "no", pull_policy: never}
+  minio: {restart: "no", pull_policy: never}
+  minio-init:
+    restart: "no"
+    pull_policy: never
+    volumes: !override [private-minio-init-data:/data]
+  api:
+    image: ${PRIVATE_E2E_API_IMAGE:?verified current API digest required}
+    pull_policy: never
+    restart: "no"
+  worker:
+    image: ${PRIVATE_E2E_WORKER_IMAGE:?verified current worker digest required}
+    pull_policy: never
+    restart: "no"
+    scale: 1
+    extra_hosts: !override ["media-broker.internal:${MEDIA_BROKER_GATEWAY:?derive gateway from owned network inspection}"]
+    environment:
+      WORKER_CONCURRENCY: "1"
+      ENHANCED_COMPOSITION_ENCODER_THREADS: "1"
+  web:
+    image: ${PRIVATE_E2E_WEB_IMAGE:?verified current Web digest required}
+    pull_policy: never
+    restart: "no"
+  migrate:
+    image: ${PRIVATE_E2E_MIGRATE_IMAGE:?verified migrator digest required}
+    pull_policy: never
+    restart: "no"
+  proxy:
+    restart: "no"
+    pull_policy: never
+    ports: !reset []
+    volumes: !override
+      - type: bind
+        source: ./Caddyfile.private-gce-e2e
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind: {create_host_path: false}
+      - caddy-data:/data
+      - private-caddy-config:/config
+      - type: bind
+        source: ${PRIVATE_E2E_TLS_ROOT:?private TLS directory required}/frontend.crt
+        target: /run/private-e2e-tls/frontend.crt
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${PRIVATE_E2E_TLS_ROOT:?private TLS directory required}/frontend.key
+        target: /run/private-e2e-tls/frontend.key
+        read_only: true
+        bind: {create_host_path: false}
+    environment:
+      STAGING_HOSTNAME: clipforge-staging.internal
+  ollama: {restart: "no", pull_policy: never}
+  staging-whisper:
+    restart: "no"
+    pull_policy: never
+    # The pinned image already contains its venv. Never resolve/build packages
+    # during private runtime startup on the deliberately isolated network.
+    command: [uv, run, --no-sync, uvicorn, --factory, "faster_whisper_server.main:create_app"]
+  private-staging-mailpit: {restart: "no", pull_policy: never}
+networks:
+  default: {internal: true}
+
+volumes:
+  private-caddy-config: {}
+  private-minio-init-data: {}

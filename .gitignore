@@ -73,3 +73,7 @@ oracle-ai-staging.pub
 backups/billing-integrity/
 gha-creds-*.json
 artifact-registry-transfer.json
+
+# Python prototype runtime caches are generated locally, never source evidence.
+__pycache__/
+*.py[cod]

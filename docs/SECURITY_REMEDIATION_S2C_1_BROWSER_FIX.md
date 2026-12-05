@@ -170,3 +170,107 @@ NOT READY.** The original S2C-1 commit is unchanged. One additional local commit
 will contain only the seven files listed above; its complete SHA is recorded in
 the final response and ignored `commit-receipt.json` after creation (a commit
 cannot embed its own hash). No push is permitted without separate approval.
+
+
+## Approved two-commit push and hosted CI receipt — 2026-10-29
+
+This section supersedes the earlier local-only/pending-push status; historical
+failure and local test receipts above remain preserved.
+
+Pushed only the approved sequential commits `4ddea2681d97a57210d490cc0f16752723a2e1ba`
+and `73f5fd8c34e3dc1518eb1129b3f97ef85e76806b`, normally/non-force from approved
+remote base `5e92e7cd065fe11bdc1c87f9cfd75f90975eafd3`. Repository
+`ragrats1403/clipforge` was verified PRIVATE through authenticated GitHub metadata.
+Local and remote main match **`73f5fd8c34e3dc1518eb1129b3f97ef85e76806b`**.
+The first commit has exactly six reviewed files, the second exactly seven;
+13-path union, no intervening commits. Final two-commit Gitleaks scan and diff
+checks passed. All 19 pre-existing uncommitted files and original failed-browser
+artifacts retain their inventoried SHA-256 hashes. No additional commit was made.
+
+[Hosted CI run 40800443071](https://github.com/ragrats1403/clipforge/actions/runs/40800443071): **SUCCESS**, push event,
+Ubuntu 24.04 / Node 24.10.0. Run: 01:26:29–01:33:43 UTC, **7m14s**;
+validate job: 01:26:33–01:33:43 UTC, **7m10s**. Attempt 1, no rerun.
+
+| Hosted validation | Actual result |
+|---|---|
+| Frozen-lockfile installation / Prisma generation / validation | PASS |
+| Workspace TypeScript / ESLint | PASS / PASS |
+| Maintained unit suite | **691 passed, 0 failed, 0 skipped; 52 files; 20.12s** |
+| Complete isolated integration suite | **198 passed, 0 failed, 10 intentional skips; 32 passed + 4 wholly skipped files; 233.02s** |
+| Browser catalogue/configuration / codec fail-closed units | **3 + 7 passed**, included in 691 |
+| Security concurrency / auth-abuse / finalized-upload integration | **22 / 9 / 15 passed**, included in 198 |
+| Authentication / MFA / MFA-key-rotation integration | **7 / 2 / 3 passed**, included in 198 |
+| URL-import / media-process-security integration | **3 / 5 passed**, included in 198 |
+| Security-notification / account-email integration | **5 / 3 passed**, included in 198 |
+| Private-staging mail / GHCR release-policy / registry-transfer units | **28 / 44 / 18 passed**, included in 691 |
+| Production build | **PASS: Next Web, Nest API, Worker and all shared packages** |
+| Unhandled promise rejections / unexpected skips | **0 / 0** |
+
+Intentional integration skips: real semantic provider 2, real transcription 2,
+real reframe provider 4, real final selection 1, optional reframe case 1.
+These are declared provider opt-ins, not hidden security-test exclusions. Unit
+count increases by ten versus the prior 681 baseline; integration counts remain
+198 passed / 10 intentional skips. CI cleanup of its own ephemeral Compose project
+passed. No canonical/staging credentials or live billing were supplied.
+
+### Browser evidence boundary
+
+`.github/workflows/ci.yml` runs no Playwright E2E command or actual browser codec
+probe. The **33/33 local browser executions** remain separate evidence: Chrome
+primary **24/24**, bundled Chromium compatible **8/8**, Chrome development-mode
+password-reset replay **1/1**; **24 distinct scenarios**, nine duplicate browser/
+mode executions, zero failures/skips/retries. Real creator playback progression,
+download/hash, signed media/workspace authorization assertions remained enabled.
+Bundled Chromium 140 lacks H.264/AAC and is deliberately restricted to compatible
+non-media coverage; installed Chrome 156 passed codec APIs and actual playback.
+Password-reset initialization, URL scrubbing and mandatory MFA passed locally in
+production and development mode; no hosted client/browser coverage is claimed.
+The config/CLI-specific targeted TypeScript/ESLint results are local evidence;
+normal CI lints/typechecks its existing maintained paths, not a new browser job.
+No media pipeline was rerun during this push/CI task.
+
+### Dependency and release-impact verification
+
+Direct local Web resolution and the unchanged approved lock confirm Next **16.4.1**,
+React/React DOM **19.2.0**, PostCSS **8.5.23**, Sharp **0.35.5**, Web source-map-js
+**1.2.2**. Hosted frozen installation passed and Next build explicitly reports
+16.4.1; no additional hosted runtime-version-dump step was added. All 51 ledger
+GHSA IDs exactly match the preserved before/after audit difference and are absent
+from that after-audit. This was ledger/graph verification, not a new advisory scan.
+The **61 remaining non-Web IDs (1 critical, 24 high, 31 moderate, 5 low)** remain
+open. The critical preserved finding is fast-xml-parser GHSA-m7jm-9gc2-mpf2.
+No extra dependency update or whole-repository security clearance is claimed.
+
+| Image | Required next release action | Verified reason |
+|---|---|---|
+| clip-web | Rebuild | Next dependency graph and reset-page client correction since existing Web source |
+| clip-api | Rebuild | S1 auth/MFA abuse controls and S2A/S2B shared storage/media/security code since existing API source |
+| clip-worker | Rebuild | S1 URL defenses, S2A storage integrity and S2B parser/process supervision since existing Worker source |
+| clip-migrate | Retain existing verified digest | No database manifest/schema/migration, migration Dockerfile, workspace config or runtime-packaging change since its locked source |
+
+Dockerfiles deploy only the selected application/database dependency closures.
+All **12 non-Web importers and 724 reachable snapshots/package metadata entries**
+match the existing migration image source `7d39f98d19874dc97a133ab2e5c0190950d74e04`.
+Whole-context COPY/lock changes could invalidate build caches, but do not require
+replacing the unchanged database-only migration runtime. No new migration is
+introduced. Actual new Docker image builds, publication, digest verification,
+transfer and deployment remain separately authorized future work. Existing mixed
+GHCR/GAR locks, image digests, transfer receipts and rollback evidence are unchanged.
+Security corrections are in source; existing staging images remain unpatched.
+
+Read-only Google Console list/detail check confirmed `clipforge-staging`,
+`us-central1-a`, **Stopped (required Compute TERMINATED state)**, with the same
+100 GB standard boot disk and Keep disk policy. No VM start, Cloud Shell
+reconnection, disk/IAM/network change or cloud operation was performed beyond
+viewing those pages. No Stripe operation, registry workflow or staging mutation.
+
+**S2C-1 push/standard CI: PASS. Public beta: NOT READY.** Next recommended bounded
+milestone is S2C-2: critical/high non-Web dependency reachability/compatibility
+triage and approved minimal fixes (AWS XML parsing first, then shared mail,
+validation and request-facing dependencies), followed by a separately reviewed
+media-parser isolation architecture. No implementation is authorized here.
+
+Only this remediation report and its companion S2C-1 browser-correction report
+were modified in this task. Sanitized local receipts/logs are under ignored
+`.deploy-test-s2c1-remote/`. Documentation updates remain uncommitted and unpushed;
+no publication, transfer, deployment or further source change was initiated.

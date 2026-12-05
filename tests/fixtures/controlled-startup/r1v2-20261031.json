@@ -1,0 +1,14 @@
+{
+  "source": "Sanitized native-guard and supervisor projections from the single R1-V2 execution",
+  "id": "1495688738560510510",
+  "status": "RUNNING",
+  "scheduling": {
+    "maxRunDuration": { "seconds": "360", "nanos": 0 },
+    "instanceTerminationAction": "STOP",
+    "automaticRestart": false
+  },
+  "lastStartTimestamp": "2026-10-30T23:21:36.009-07:00",
+  "resourceStatus": { "scheduling": { "terminationTimestamp": "2026-10-31T06:27:23.408154Z" } },
+  "requestedAt": "2026-10-31T06:21:21.625Z",
+  "observedRunningAt": "2026-10-31T06:21:42.426Z"
+}

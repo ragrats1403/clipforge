@@ -13,7 +13,7 @@ import {
   redactImportUrl,
   URL_IMPORT_PROVIDER,
   URL_IMPORT_STAGES,
-  urlImportRequestSchema,
+  urlImportRequestSchema
 } from "@clip/shared";
 import type { Principal } from "./security.js";
 import { UsageService } from "./usage.service.js";
@@ -22,15 +22,15 @@ export class MediaImportsService {
   constructor(
     @Inject("PRISMA") private readonly db: PrismaClient,
     @Inject("CONFIG") private readonly config: AppConfig,
-    @Inject(UsageService) private readonly usage: UsageService,
+    @Inject(UsageService) private readonly usage: UsageService
   ) {}
   private async context(p: Principal, projectId: string) {
     const member = await this.db.workspaceMember.findFirst({
       where: {
         workspaceId: p.workspaceId,
-        user: { externalId: p.externalUserId },
+        user: { externalId: p.externalUserId }
       },
-      select: { role: true, userId: true },
+      select: { role: true, userId: true }
     });
     if (!member || !canOperateJob(member.role))
       throw new NotFoundException("Resource not found");
@@ -38,8 +38,8 @@ export class MediaImportsService {
       where: {
         id: projectId,
         workspaceId: p.workspaceId,
-        workflowRuns: { none: {} },
-      },
+        workflowRuns: { none: {} }
+      }
     });
     if (!project) throw new NotFoundException("Resource not found");
     return { member, project };
@@ -49,7 +49,7 @@ export class MediaImportsService {
       throw new DomainError(
         "URL_IMPORT_DISABLED",
         "URL import is disabled",
-        503,
+        503
       );
     const { member } = await this.context(p, projectId),
       parsed = urlImportRequestSchema.parse(raw);
@@ -69,30 +69,30 @@ export class MediaImportsService {
       throw new DomainError(
         "PROVIDER_IMPORT_NOT_PERMITTED",
         "Upload the original source file to create clips",
-        409,
+        409
       );
     if (isUnsupportedPageProvider(url.hostname))
       throw new DomainError(
         "UNSUPPORTED_URL_PROVIDER",
         "This type of link isn't supported yet",
-        400,
+        400
       );
     const fingerprint = createHash("sha256")
         .update(`${p.workspaceId}\0${projectId}\0${normalizedUrl}`)
         .digest("hex"),
       prior = await this.db.mediaImport.findUnique({
         where: { fingerprint },
-        include: { job: true },
+        include: { job: true }
       });
     if (prior) return view(prior);
     const id = randomUUID();
     await this.usage.reserveImport(
       p.workspaceId,
       id,
-      BigInt(this.config.URL_IMPORT_MAX_BYTES),
+      BigInt(this.config.URL_IMPORT_MAX_BYTES)
     );
     try {
-      return await this.db.$transaction(async (tx) => {
+      return await this.db.$transaction(async tx => {
         const record = await tx.mediaImport.create({
           data: {
             id,
@@ -103,8 +103,8 @@ export class MediaImportsService {
             normalizedUrl,
             fingerprint,
             displayUrl: redactImportUrl(normalizedUrl),
-            provider: URL_IMPORT_PROVIDER,
-          },
+            provider: URL_IMPORT_PROVIDER
+          }
         });
         const job = await tx.processingJob.create({
           data: {
@@ -116,12 +116,12 @@ export class MediaImportsService {
             maxRetries: this.config.URL_IMPORT_MAX_RETRIES,
             queuedAt: new Date(),
             stages: {
-              create: URL_IMPORT_STAGES.map((s) => ({
+              create: URL_IMPORT_STAGES.map(s => ({
                 key: s.key,
-                status: "PENDING",
-              })),
-            },
-          },
+                status: "PENDING"
+              }))
+            }
+          }
         });
         await tx.outboxEvent.create({
           data: {
@@ -132,13 +132,13 @@ export class MediaImportsService {
               jobId: job.id,
               workspaceId: p.workspaceId,
               importId: id,
-              jobType: "MEDIA_URL_IMPORT",
-            },
-          },
+              jobType: "MEDIA_URL_IMPORT"
+            }
+          }
         });
         await tx.project.update({
           where: { id: projectId },
-          data: { status: "UPLOADING" },
+          data: { status: "UPLOADING" }
         });
         return view({ ...record, job });
       });
@@ -149,7 +149,7 @@ export class MediaImportsService {
       // surfacing a database conflict or creating a second job.
       const concurrent = await this.db.mediaImport.findUnique({
         where: { fingerprint },
-        include: { job: true },
+        include: { job: true }
       });
       if (concurrent) return view(concurrent);
       throw error;
@@ -160,8 +160,8 @@ export class MediaImportsService {
     const row = await this.db.mediaImport.findFirst({
       where: { id: importId, projectId, workspaceId: p.workspaceId },
       include: {
-        job: { include: { stages: { orderBy: { createdAt: "asc" } } } },
-      },
+        job: { include: { stages: { orderBy: { createdAt: "asc" } } } }
+      }
     });
     if (!row) throw new NotFoundException("Resource not found");
     return view(row);
@@ -194,6 +194,6 @@ function view(row: {
     failureMessage: row.failureMessage,
     videoAssetId: row.videoAssetId,
     createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
+    updatedAt: row.updatedAt
   };
 }

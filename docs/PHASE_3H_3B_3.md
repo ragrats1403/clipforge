@@ -184,3 +184,64 @@ No VM start; last verified state TERMINATED, not a fresh cloud-state claim.
 **LOCAL PREPARATION PASS**, ready for review/separate push-and-CI authorization.
 Publication/transfer acceptance PENDING actual authorized execution. Silo runtime,
 Ollama alias and Mailpit runtime blockers remain unchanged and pending.
+
+## Approved push / hosted validation — 2026-10-26
+
+Approved tooling commit `1ac84b9f2a2ee191586404cf0ca636c1a83d3210` was pushed
+normally to private `ragrats1403/clipforge`, main. Its parent exactly matched
+remote main `3e81a17ba3178cad4292e63253f6b6ed80786d52`; local and remote main
+match the pushed commit. Exactly the 13 reviewed paths were present. Original
+verified lock/evidence unchanged; candidate retains pending null new digests.
+One-commit Gitleaks and diff checks passed. Prior local documents/receipt retained.
+The two excluded copies are obsolete, ignored and untracked staged-review files;
+CI executes pnpm test without such exclusions on a clean checkout.
+
+Hosted run: https://github.com/ragrats1403/clipforge/actions/runs/40294067313
+**SUCCESS**, duration **5m 54s**; validate job **5m 50s**.
+Hosted unit suite: **532 passed**, 43 files; no unit failures or skips.
+New selective-release file: **38 tests PASS**, directly observed in hosted logs.
+Hosted isolated integration: **168 passed, 10 intentional provider skips**;
+29 files passed and four skipped (33 total). Security-concurrency file: **22 PASS**;
+MFA core **2 PASS**, MFA key rotation **3 PASS**, security notifications **5 PASS**
+were directly observed in the logs. Full unit/integration commands were unfiltered
+for maintained tests; SMTP, staging, GHCR and registry regressions were included.
+Prisma validation, TypeScript, ESLint and production application/shared-package
+builds PASS. No unexpected skips, failed suite or unhandled-rejection failure
+reported. Opt-in real Whisper/Qwen/vision/paid-provider exclusions are explicit
+in the job summary. No browser or real image publication acceptance claimed.
+One nonblocking GitHub annotation: pinned checkout/setup-node/pnpm actions target
+Node20 and are forced onto Node24 by the runner; no action versions changed here.
+Screenshot: ignored `.deploy-test-3h3b3/remote-ci-success.png`.
+This post-push section remains local/uncommitted/unpushed.
+
+Read-only gcloud describe freshly confirmed VM clipforge-staging TERMINATED;
+lastStartTimestamp 2026-10-25T09:56:55.896-07:00 and lastStopTimestamp
+2026-10-25T10:21:57.694-07:00 unchanged. Existing Cloud Shell credentials were
+reauthorized/reconnected normally. No VM action performed. A read-only provider
+describe also confirmed the exact recorded repository/owner/actor/main/manual
+event/workflow-ref federation restrictions. No IAM modification.
+
+### Exact proposed publication authorization (NOT EXECUTED)
+
+- Workflow: Publish approved application images / docker-publish.yml.
+- Dispatch branch main at tooling SHA 1ac84b9f2a2ee191586404cf0ca636c1a83d3210.
+- Inputs: image=api-worker;
+  approved_source_revision=3e81a17ba3178cad4292e63253f6b6ed80786d52.
+- Required existing variables: GHCR_PUBLISH_ENABLED=true,
+  GHCR_PRIVATE_CONFIRMED=true, GHCR_PUBLISH_ACTOR_IDS=91531302. Recheck actual
+  variables, private identity, spending safeguards and both exact CI revisions
+  immediately before a separately authorized publishing run. Do not alter gates.
+- Only ghcr.io/ragrats1403/clipforge/clip-api and clip-worker, tagged with the
+  full approved application SHA. No latest. Web/Migrate digests above preserved.
+- Expected outcome: two privately published AMD64 images and real automated
+  evidence; not an automatically VERIFIED mixed release. Capture digests, pulls,
+  source labels, compressed sizes and genuine per-digest package association
+  review. If REST repository field is absent, remain INCONCLUSIVE until review.
+- Next, assemble and review new four-image mixed evidence/lock using retained
+  Web/Migrate. Only then seek separate two-image GAR transfer authorization,
+  including exact workflow revision, safe lock path and evidence checksum.
+- Retain the complete original digest set and compatible config for rollback;
+  no volume deletion, database rollback or protected application data change.
+
+Zero image publishing/transfer workflow executions were initiated in this push
+task. No package/registry visibility, Silo/Ollama, Stripe/MFA or database changes.

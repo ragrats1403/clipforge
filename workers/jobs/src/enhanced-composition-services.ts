@@ -1,3 +1,6 @@
+import { lockMediaResult } from './media-result-fence.js';
+import { materializeIsolatedMedia, attemptArtifactKey, discardUnpublishedAttempt } from './media-output.js';
+import type { MediaOperationBroker, MediaArtifactResult } from '@clip/video-engine/isolated-media';
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -29,6 +32,7 @@ import {
   probeMedia,
   runProcess,
   validateFinalComposition,
+  parseFfprobeJson,
   type CompositionKeyframe,
   type FinalCompositionProfile,
   type MediaProbe,
@@ -66,6 +70,7 @@ export class EnhancedCompositionJobProcessor {
     },
     private readonly log: Logger,
     private readonly tools?: EnhancedCompositionTools,
+    private readonly mediaBroker?: MediaOperationBroker,
   ) {}
   async claim(raw: QueueMessage): Promise<Claim | null> {
     const m = queueMessageSchema.parse(raw);
@@ -273,6 +278,7 @@ export class EnhancedCompositionJobProcessor {
       source = join(scratch, "source.mp4"),
       ass = join(scratch, "presentation.ass"),
       output = join(scratch, "final.mp4");
+    let brokerOutput: MediaArtifactResult | undefined;
     let probe: MediaProbe | undefined,
       sha = "",
       encodeMs = 0,
@@ -366,6 +372,7 @@ export class EnhancedCompositionJobProcessor {
           );
       });
       await this.stage(c, "PREPARE_SOURCE", async () => {
+        if (this.mediaBroker) return;
         await this.objects.downloadToFile(clip.artifact.storageKey, source);
         if ((await hashFile(source)) !== clip.sha256)
           throw new MediaValidationError(
@@ -415,7 +422,9 @@ export class EnhancedCompositionJobProcessor {
             String(this.config.encoderThreads),
             args.at(-1)!,
           ];
-        if (this.tools) await this.tools.render(renderArgs, signal);
+        if (this.mediaBroker) brokerOutput = await materializeIsolatedMedia(this.objects, this.mediaBroker, { operation: 'enhanced-composition',
+          workspaceId: c.workspaceId, assetId: c.assetId, attemptId: c.attemptId, sha256: clip.sha256, timeoutMs: this.config.processTimeoutMs }, output, signal);
+        else if (this.tools) await this.tools.render(renderArgs, signal);
         else
           await runProcess(this.config.ffmpegPath, renderArgs, {
             timeoutMs: this.config.processTimeoutMs,
@@ -425,7 +434,7 @@ export class EnhancedCompositionJobProcessor {
         encodeMs = Date.now() - started;
       });
       await this.stage(c, "VERIFY_ENHANCED_VIDEO", async () => {
-        probe = this.tools
+        probe = brokerOutput ? parseFfprobeJson(brokerOutput.probe) : this.tools
           ? await this.tools.probe(output, signal)
           : await probeMedia(
               this.config.ffprobePath,
@@ -447,7 +456,8 @@ export class EnhancedCompositionJobProcessor {
           c.workspaceId,
           c.enhancedCompositionSetId,
         );
-        await this.objects.putFile(key, output, "video/mp4");
+        key = attemptArtifactKey(key, c.attemptId, sha);
+        await this.objects.putFile(key, output, "video/mp4", signal);
         if (
           (await this.objects.getObjectMetadata(key)).sizeBytes !==
           probe!.sizeBytes
@@ -460,7 +470,7 @@ export class EnhancedCompositionJobProcessor {
       await this.stage(c, "FINALIZE_ENHANCED_COMPOSITION", async () => {
         await this.require(c);
         const version = (
-            this.tools
+            brokerOutput ? brokerOutput.executionVersion : this.tools
               ? await this.tools.version()
               : ((
                   await runProcess(this.config.ffmpegPath, ["-version"], {
@@ -470,17 +480,7 @@ export class EnhancedCompositionJobProcessor {
           ).slice(0, 255),
           now = new Date();
         await this.db.$transaction(async (tx) => {
-          if (
-            (await tx.processingJob.count({
-              where: {
-                id: c.jobId,
-                currentAttemptId: c.attemptId,
-                status: JobStatus.RUNNING,
-                cancelRequestedAt: null,
-              },
-            })) !== 1
-          )
-            throw new Error("STALE_ENHANCED_COMPOSITION_CLAIM");
+          await lockMediaResult(tx,c,'STALE_ENHANCED_COMPOSITION_CLAIM');
           const artifact = await tx.artifact.upsert({
             where: {
               jobId_type_artifactKey: {
@@ -502,7 +502,7 @@ export class EnhancedCompositionJobProcessor {
               sizeBytes: BigInt(probe!.sizeBytes),
               sha256: sha,
               sourceSha256: clip.sha256,
-              processingVersion: set.compositionVersion,
+              processingVersion: brokerOutput ? `${set.compositionVersion}|${brokerOutput.executionVersion}` : set.compositionVersion,
             },
           });
           await tx.enhancedRenderedVideo.upsert({
@@ -634,6 +634,7 @@ export class EnhancedCompositionJobProcessor {
         "enhanced composition failed",
       );
     } finally {
+      await discardUnpublishedAttempt(this.db,this.objects,key,c.attemptId);
       await rm(scratch, { recursive: true, force: true }).catch(
         () => undefined,
       );

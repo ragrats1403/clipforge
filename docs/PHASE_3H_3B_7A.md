@@ -144,3 +144,55 @@ delivery/auth/MFA, API/worker health, one authorized media workflow and complete
 Ignored .deploy-test-3h3b7a/ contains local synthetic Compose helper/config and
 sanitized validation/scan evidence, never staged. No other historical documents
 or evidence included. No cloud resource/configuration or staging volume changed.
+
+## Approved push and remote CI — 2026-10-27
+
+Explicit user approval received for commit
+`9ff656bf016e9a1db8bf3b8afa428a8898c8ac9f`. Authenticated GitHub UI confirmed
+PRIVATE repository. Connector returned404 (insufficient private access), so
+browser evidence was used;404 was not interpreted as repository deletion.
+Local main/HEAD matched approved SHA and its parent exactly matched remote main
+df4f1de25013cbb4269546260cf8b571b9b11c37. Exactly the four reviewed files;
+prior uncommitted documentation/evidence remained preserved. Final one-commit
+Gitleaks and diff checks passed. Normal git push origin main succeeded;
+local and remote main both equal the approved full SHA. No rewrite/additional push.
+
+Actual standard hosted CI:
+https://github.com/ragrats1403/clipforge/actions/runs/40404744807
+
+**SUCCESS**, total **4m52s**, validate job **4m47s**.
+- Prisma validation, TypeScript and ESLint: PASS.
+- Entire maintained unit run: **562PASS,0failures,0skips**,44files.
+- Model-profile53, private SMTP28, staging safety31, mixed release-lock11,
+  selective-release38, registry-transfer18, GHCR release-policy44: PASS, directly
+  observed hosted log entries. Original release-lock coverage also ran as part
+  of staging safety. No historical ignored audit snapshots collected; CI checks
+  out tracked source only, runs normal pnpm test, and reports exactly44files.
+- Full isolated integration: **168PASS,10intentional provider skips**,29files
+  passed and4skipped (33total). Existing provider opt-ins intentionally disabled;
+  deterministic tests not filtered. Security concurrency22PASS, including
+  never rotates a challenge revoked while TOTP verification is in flight.
+- Production applications/shared-package builds: PASS,36seconds.
+- No suite failure or unexpected skips. Completed loaded job-log search for
+  unhandled returned0matches. No unhandled-rejection failure reported.
+
+After push, unchanged offline helper again returned CONFIGURATION_VALIDATED,
+MODEL_COMPOSE_VALIDATED and privateMail VALIDATED for synthetic full4B/private
+mail configuration. Existing verified runtime source dependency inspection above
+still applies; no new API/worker image build/publication is required.
+Read-only authenticated Cloud Shell registry probes independently rehashed all
+four existing destination OCI indexes, AMD64 manifests and config blobs; exact
+approved per-image revision labels and digests unchanged. Compute describe again
+confirmed **TERMINATED**. No alias registration, VM/service start or cloud mutation.
+Sanitized actual read-only evidence, selected hosted log lines and screenshot
+remote-ci-success.png saved under ignored .deploy-test-3h3b7a/.
+
+Source push and hosted correction validation: **PASS**. Existing mixed GAR release
+remains configuration-compatible; not newly deployed or runtime-verified.
+Silo and private Mailpit runtime gates, fresh full cloud/persistence preflight,
+actual Ollama alias registration/inventory and video/resource acceptance remain.
+Separate authorization required before any VM restart/deployment. No GitHub
+workflow manually dispatched, image release, IAM/network change, Stripe/MFA or
+database operation. This appended evidence is LOCAL/UNCOMMITTED/UNPUSHED;
+no further commit authorized. File modified after push: this document only,
+plus ignored diagnostic evidence; all earlier uncommitted work preserved.

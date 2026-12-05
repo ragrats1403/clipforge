@@ -1,0 +1,13 @@
+{
+  "source": "Sanitized projection read from retained Cloud Shell receipts; omitted fields are not asserted captured",
+  "instanceId": "1495688738560510510",
+  "requestedAt": "2026-10-31T03:03:18.220318+00:00",
+  "observedRunningAt": "2026-10-31T03:03:53.482163+00:00",
+  "lastStartTimestamp": "2026-10-30T20:03:48.212-07:00",
+  "terminationTimestamp": "2026-10-31T03:11:19.166267Z",
+  "stopRequestedAt": "2026-10-31T03:03:56.286294+00:00",
+  "terminatedObservedAt": "2026-10-31T03:06:12.452458+00:00",
+  "maxRunDuration": { "seconds": "480", "nanos": 0 },
+  "instanceTerminationAction": "STOP",
+  "automaticRestart": false
+}

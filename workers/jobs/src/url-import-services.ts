@@ -19,6 +19,7 @@ import {
 } from "@clip/video-engine";
 import { StaleClaimError, type JobClaim, type WorkerLog } from "./services.js";
 import { downloadUrlToFile, UrlImportTransportError } from "./url-download.js";
+import { isolatedProbe, type ProbeBroker } from '@clip/video-engine/isolated-probe';
 
 type Claim = JobClaim & { importId: string };
 export class UrlImportJobProcessor {
@@ -28,6 +29,7 @@ export class UrlImportJobProcessor {
     private readonly config: AppConfig,
     private readonly log: WorkerLog,
     private readonly downloader: typeof downloadUrlToFile = downloadUrlToFile,
+    private readonly probeBroker?: ProbeBroker,
   ) {}
   async claim(raw: QueueMessage): Promise<Claim | null> {
     const m = queueMessageSchema.parse(raw);
@@ -166,6 +168,8 @@ export class UrlImportJobProcessor {
       ),
       file = join(scratch, "source.media");
     try {
+      if(process.env.NODE_ENV==='production'&&!this.probeBroker)
+        throw new MediaValidationError('MEDIA_ISOLATION_UNAVAILABLE','URL import requires the authenticated media broker');
       const [item, reservation] = await Promise.all([
         this.db.mediaImport.findUniqueOrThrow({ where: { id: c.importId } }),
         this.db.usageReservation.findFirstOrThrow({
@@ -241,7 +245,23 @@ export class UrlImportJobProcessor {
         "INSPECT_IMPORTED_MEDIA",
         "INSPECTING",
         async () => {
-          const p = await probeMedia(
+          let p;
+          if(this.probeBroker){
+            const quarantine=`workspaces/${c.workspaceId}/imports/${c.importId}/${c.attemptId}/${result.sha256}`;
+            try{
+              const contentType=result.contentType.startsWith('video/')?result.contentType:'application/octet-stream';
+              await this.storage.putFile(quarantine,file,contentType,signal);
+              const stored=await this.storage.getObjectMetadata(quarantine);
+              if(!stored.etag||stored.sizeBytes!==result.downloadedBytes||stored.contentType!==contentType)throw new MediaValidationError('SOURCE_OBJECT_CHANGED','Import quarantine changed');
+              if((await this.db.mediaImport.updateMany({where:{id:c.importId,workspaceId:c.workspaceId,status:'INSPECTING',job:{currentAttemptId:c.attemptId,status:'RUNNING'}},
+                data:{downloadedBytes:BigInt(result.downloadedBytes)}})).count!==1)throw new StaleClaimError();
+              const job=await this.db.processingJob.findUniqueOrThrow({where:{id:c.jobId}});
+              const changed=await this.db.processingJob.updateMany({where:{id:c.jobId,currentAttemptId:c.attemptId,status:'RUNNING',cancelRequestedAt:null},
+                data:{input:{...(job.input as Record<string,never>),importProbeSource:{version:1,key:quarantine,etag:stored.etag,sizeBytes:stored.sizeBytes,contentType},importProbeSha256:result.sha256}}});
+              if(changed.count!==1)throw new StaleClaimError();
+              p=await isolatedProbe({workspaceId:c.workspaceId,assetId:c.importId,attemptId:c.attemptId,sha256:result.sha256},this.config.MEDIA_PROCESS_TIMEOUT_MS,this.probeBroker,signal);
+            }finally{await this.storage.deleteObject(quarantine,AbortSignal.timeout(5000)).catch(()=>undefined);}
+          }else p = await probeMedia(
             this.config.FFPROBE_PATH,
             file,
             this.config.MEDIA_PROCESS_TIMEOUT_MS,

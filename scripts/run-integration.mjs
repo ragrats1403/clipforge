@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import pg from 'pg';
 import { assertDisposableDatabaseUrl } from './assert-disposable-database.mjs';
+import { cleanupIntegrationDatabases } from './disposable-database-cleanup.mjs';
 
 // No .env loading: tests cannot inherit canonical database credentials by accident.
 const name = `clip_integration_${Date.now()}_${randomBytes(4).toString('hex')}`;
@@ -29,12 +30,10 @@ try {
   console.error(`Integration run failed (${error.code ?? error.message}); no canonical database is a permitted target.`);
   process.exitCode = 1;
 } finally {
-  if (created) {
-    const { rows } = await admin.query('SELECT datname FROM pg_database WHERE datname=$1 OR starts_with(datname,$2)', [template, `${template}_f_`]);
-    for (const { datname } of rows) {
-      assertDisposableDatabaseUrl(`postgresql://localhost/${datname}`);
-      await admin.query(`DROP DATABASE "${datname}" WITH (FORCE)`);
-    }
-  }
-  await admin.end();
+  try {
+    if (created) await cleanupIntegrationDatabases(admin,template,value=>console.log(JSON.stringify(value)));
+  } catch (error) {
+    console.error(JSON.stringify({event:'integrationCleanupFailed',code:error.code??error.message,failures:error.failures??[]}));
+    process.exitCode=1;
+  } finally { await admin.end(); }
 }

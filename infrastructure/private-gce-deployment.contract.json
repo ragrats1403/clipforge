@@ -1,0 +1,566 @@
+{
+  "version": 1,
+  "services": {
+    "api": {
+      "dependencies": {
+        "migrate": "service_completed_successfully",
+        "minio-init": "service_completed_successfully",
+        "private-staging-mailpit": "service_healthy",
+        "redis": "service_healthy"
+      },
+      "mounts": [],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3001/health/ready').then(r=>{if(!r.ok)process.exit(1)})"
+        ],
+        "timeout": "5s",
+        "interval": "10s",
+        "retries": 20
+      },
+      "command": null,
+      "entrypoint": null,
+      "resources": {
+        "mem_limit": "805306368",
+        "cpus": 1,
+        "pids_limit": null,
+        "user": null,
+        "read_only": null
+      },
+      "networks": [
+        "default",
+        "private-mail"
+      ]
+    },
+    "migrate": {
+      "dependencies": {
+        "postgres": "service_healthy"
+      },
+      "mounts": [],
+      "healthcheck": null,
+      "command": null,
+      "entrypoint": null,
+      "resources": {
+        "mem_limit": "536870912",
+        "cpus": null,
+        "pids_limit": null,
+        "user": null,
+        "read_only": null
+      },
+      "networks": [
+        "default"
+      ]
+    },
+    "minio": {
+      "dependencies": {},
+      "mounts": [
+        {
+          "type": "volume",
+          "target": "/data",
+          "source": "minio-data",
+          "read_only": false
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "curl",
+          "-f",
+          "http://localhost:9000/minio/health/live"
+        ],
+        "timeout": "3s",
+        "interval": "5s",
+        "retries": 20
+      },
+      "command": [
+        "server",
+        "/data"
+      ],
+      "entrypoint": null,
+      "resources": {
+        "mem_limit": "536870912",
+        "cpus": null,
+        "pids_limit": null,
+        "user": null,
+        "read_only": null
+      },
+      "networks": [
+        "default"
+      ]
+    },
+    "minio-init": {
+      "dependencies": {
+        "minio": "service_healthy"
+      },
+      "mounts": [
+        {
+          "type": "volume",
+          "target": "/data",
+          "source": "private-minio-init-data",
+          "read_only": false
+        }
+      ],
+      "healthcheck": null,
+      "command": [
+        "mc alias set local http://minio:9000 $$S3_ACCESS_KEY_ID $$S3_SECRET_ACCESS_KEY >/dev/null && mc mb --ignore-existing local/$$S3_BUCKET"
+      ],
+      "entrypoint": [
+        "/bin/sh",
+        "-c"
+      ],
+      "resources": {
+        "mem_limit": "134217728",
+        "cpus": null,
+        "pids_limit": null,
+        "user": null,
+        "read_only": null
+      },
+      "networks": [
+        "default"
+      ]
+    },
+    "ollama": {
+      "dependencies": {},
+      "mounts": [
+        {
+          "type": "volume",
+          "target": "/root/.ollama",
+          "source": "google-ollama-models",
+          "read_only": false
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "ollama",
+          "list"
+        ],
+        "timeout": "5s",
+        "interval": "15s",
+        "retries": 20
+      },
+      "command": null,
+      "entrypoint": null,
+      "resources": {
+        "mem_limit": "8053063680",
+        "cpus": 3,
+        "pids_limit": null,
+        "user": null,
+        "read_only": null
+      },
+      "networks": [
+        "default"
+      ]
+    },
+    "postgres": {
+      "dependencies": {},
+      "mounts": [
+        {
+          "type": "volume",
+          "target": "/var/lib/postgresql/data",
+          "source": "postgres-data",
+          "read_only": false
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"
+        ],
+        "timeout": "3s",
+        "interval": "5s",
+        "retries": 20
+      },
+      "command": null,
+      "entrypoint": null,
+      "resources": {
+        "mem_limit": "805306368",
+        "cpus": null,
+        "pids_limit": null,
+        "user": null,
+        "read_only": null
+      },
+      "networks": [
+        "default"
+      ]
+    },
+    "private-staging-mailpit": {
+      "dependencies": {},
+      "mounts": [],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "/mailpit",
+          "readyz"
+        ],
+        "timeout": "3s",
+        "interval": "5s",
+        "retries": 12
+      },
+      "command": null,
+      "entrypoint": null,
+      "resources": {
+        "mem_limit": "134217728",
+        "cpus": null,
+        "pids_limit": null,
+        "user": null,
+        "read_only": null
+      },
+      "networks": [
+        "private-mail"
+      ]
+    },
+    "proxy": {
+      "dependencies": {
+        "api": "service_started",
+        "web": "service_started"
+      },
+      "mounts": [
+        {
+          "type": "bind",
+          "target": "/etc/caddy/Caddyfile",
+          "read_only": true
+        },
+        {
+          "type": "volume",
+          "target": "/data",
+          "source": "caddy-data",
+          "read_only": false
+        },
+        {
+          "type": "volume",
+          "target": "/config",
+          "source": "private-caddy-config",
+          "read_only": false
+        },
+        {
+          "type": "bind",
+          "target": "/run/private-e2e-tls/frontend.crt",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "target": "/run/private-e2e-tls/frontend.key",
+          "read_only": true
+        }
+      ],
+      "healthcheck": null,
+      "command": null,
+      "entrypoint": null,
+      "resources": {
+        "mem_limit": "134217728",
+        "cpus": null,
+        "pids_limit": null,
+        "user": null,
+        "read_only": null
+      },
+      "networks": [
+        "default"
+      ]
+    },
+    "redis": {
+      "dependencies": {},
+      "mounts": [
+        {
+          "type": "volume",
+          "target": "/data",
+          "source": "redis-data",
+          "read_only": false
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "redis-cli",
+          "ping"
+        ],
+        "timeout": "3s",
+        "interval": "5s",
+        "retries": 20
+      },
+      "command": [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--maxmemory",
+        "128mb",
+        "--maxmemory-policy",
+        "noeviction"
+      ],
+      "entrypoint": null,
+      "resources": {
+        "mem_limit": "268435456",
+        "cpus": null,
+        "pids_limit": null,
+        "user": null,
+        "read_only": null
+      },
+      "networks": [
+        "default"
+      ]
+    },
+    "staging-whisper": {
+      "dependencies": {},
+      "mounts": [
+        {
+          "type": "volume",
+          "target": "/root/.cache/huggingface",
+          "source": "google-whisper-cache",
+          "read_only": false
+        }
+      ],
+      "healthcheck": null,
+      "command": [
+        "uv",
+        "run",
+        "--no-sync",
+        "uvicorn",
+        "--factory",
+        "faster_whisper_server.main:create_app"
+      ],
+      "entrypoint": null,
+      "resources": {
+        "mem_limit": "1610612736",
+        "cpus": 2,
+        "pids_limit": null,
+        "user": null,
+        "read_only": null
+      },
+      "networks": [
+        "default"
+      ]
+    },
+    "web": {
+      "dependencies": {},
+      "mounts": [],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/login').then(r=>{if(!r.ok)process.exit(1)})"
+        ],
+        "timeout": "5s",
+        "interval": "15s",
+        "retries": 10
+      },
+      "command": null,
+      "entrypoint": null,
+      "resources": {
+        "mem_limit": "536870912",
+        "cpus": 1,
+        "pids_limit": null,
+        "user": null,
+        "read_only": null
+      },
+      "networks": [
+        "default"
+      ]
+    },
+    "worker": {
+      "dependencies": {
+        "migrate": "service_completed_successfully",
+        "minio-init": "service_completed_successfully",
+        "ollama": "service_healthy",
+        "private-staging-mailpit": "service_healthy",
+        "redis": "service_healthy",
+        "staging-whisper": "service_started"
+      },
+      "mounts": [
+        {
+          "type": "volume",
+          "target": "/models",
+          "source": "reframe-models",
+          "read_only": false
+        },
+        {
+          "type": "volume",
+          "target": "/scratch",
+          "source": "worker-scratch",
+          "read_only": false
+        },
+        {
+          "type": "bind",
+          "target": "/run/clipforge-media/ca.crt",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "target": "/run/clipforge-media/worker.crt",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "target": "/run/clipforge-media/worker.key",
+          "read_only": true
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3002/health/ready').then(r=>{if(!r.ok)process.exit(1)})"
+        ],
+        "timeout": "5s",
+        "interval": "10s",
+        "retries": 20
+      },
+      "command": null,
+      "entrypoint": null,
+      "resources": {
+        "mem_limit": "1610612736",
+        "cpus": 3,
+        "pids_limit": null,
+        "user": null,
+        "read_only": null
+      },
+      "networks": [
+        "default",
+        "private-mail"
+      ]
+    }
+  },
+  "supportImages": {
+    "postgres": {
+      "source": "postgres:17-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24",
+      "configId": "sha256:79bd7c99e923138f136f8009d6bffa66e21e9d4fda5c0c561b00fc9c90cfe537"
+    },
+    "redis": {
+      "source": "redis:8-alpine@sha256:3811787313eba226a2ef38658c6ccb91cd5e110edc89c37767de373120a0e5a0",
+      "configId": "sha256:15f5a4aad4c3ba34b9874ddbc7f755b469dbd7b8a9e88c12690c52ef6c72465c"
+    },
+    "minio": {
+      "source": "quay.io/minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e",
+      "configId": "sha256:69b2ec208575b69597784255eec6fa6a2985ee9e1a47f4411a51f7f5fdd193a9"
+    },
+    "proxy": {
+      "source": "caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+      "configId": "sha256:aac61abc4024c323602ccb9ee38bd68b147601f518626b2a055e06944e01c510"
+    },
+    "ollama": {
+      "source": "ollama/ollama@sha256:dea72d1e22270fe095b68fdf756d2b489d615643c5a2eaebbc5f569181e322d8",
+      "configId": "sha256:5aefd07598b55ea910b65abe42d1b5ad8ce3311d35b598c16586a318b5294459"
+    },
+    "staging-whisper": {
+      "source": "fedirz/faster-whisper-server@sha256:760e5e43d427dc6cfbbc4731934b908b7de9c7e6d5309c6a1f0c8c923a5b6030",
+      "configId": "sha256:d1c474fe952cb900b518f4ef44676edfe778fce41a2d0de4f6cefff8d666aa42"
+    },
+    "private-staging-mailpit": {
+      "source": "axllent/mailpit:v1.27@sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68",
+      "configId": "sha256:d3238814e371a990ab3d08a8e9b13936953e448590a6648233270a2e3e8fcf75"
+    }
+  },
+  "externalReadiness": {
+    "proxy": "private HTTPS /login + static asset + denied metrics; pinned certificate and hostname",
+    "staging-whisper": "owned private TCP endpoint; real speech/model inference required by the single E2E workflow",
+    "broker": "existing mTLS ready/readyMedia and watchdog, unchanged S2D policy"
+  },
+  "networks": [
+    "default",
+    "private-mail"
+  ],
+  "overlays": [
+    "compose.production.yml",
+    "compose.google-staging.yml",
+    "compose.private-staging-mail.yml",
+    "compose.media-isolation.yml",
+    "compose.private-gce-e2e.yml"
+  ],
+  "startup": {
+    "foundation": [
+      "postgres",
+      "redis",
+      "minio",
+      "private-staging-mailpit"
+    ],
+    "initializers": [
+      "migrate",
+      "minio-init"
+    ],
+    "application": [
+      "api",
+      "web",
+      "proxy",
+      "ollama",
+      "staging-whisper"
+    ],
+    "applicationHealthy": [
+      "api",
+      "web",
+      "ollama"
+    ],
+    "worker": [
+      "worker"
+    ],
+    "nativePrerequisite": "accepted S2D broker TLS/runtime before worker readiness",
+    "jobConcurrency": 1
+  },
+  "modelCache": {
+    "qwen": {
+      "8b": {
+        "sha256": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+        "md5Hash": "rz7smptY6z2jv0FI/blaQQ==",
+        "size": "859"
+      },
+      "sha256-05a61d37b08453e59290add468e3bb2f688e23a01e967fecb0e2fa41218cea76": {
+        "sha256": "05a61d37b08453e59290add468e3bb2f688e23a01e967fecb0e2fa41218cea76",
+        "md5Hash": "p6IRaz5kaT9TToID0yyZZA==",
+        "size": "487"
+      },
+      "sha256-a3de86cd1c132c822487ededd47a324c50491393e6565cd14bafa40d0b8e686f": {
+        "sha256": "a3de86cd1c132c822487ededd47a324c50491393e6565cd14bafa40d0b8e686f",
+        "md5Hash": "1dyFfxJuZMfRjm3ykTJChg==",
+        "size": "5225374496"
+      },
+      "sha256-ae370d884f108d16e7cc8fd5259ebc5773a0afa6e078b11f4ed7e39a27e0dfc4": {
+        "sha256": "ae370d884f108d16e7cc8fd5259ebc5773a0afa6e078b11f4ed7e39a27e0dfc4",
+        "md5Hash": "35DPfjUOji08ZHTFuV25Zg==",
+        "size": "1723"
+      },
+      "sha256-d18a5cc71b84bc4af394a31116bd3932b42241de70c77d2b76d69a314ec8aa12": {
+        "sha256": "d18a5cc71b84bc4af394a31116bd3932b42241de70c77d2b76d69a314ec8aa12",
+        "md5Hash": "Z3VlPhAjGqdaO368e66DHw==",
+        "size": "11338"
+      },
+      "sha256-cff3f395ef3756ab63e58b0ad1b32bb6f802905cae1472e6a12034e4246fbbdb": {
+        "sha256": "cff3f395ef3756ab63e58b0ad1b32bb6f802905cae1472e6a12034e4246fbbdb",
+        "md5Hash": "zJBv9EqHJazJgDh3ZdIaKg==",
+        "size": "120"
+      }
+    },
+    "whisper": {
+      "revision": "3d3d5dee26484f91867d81cb899cfcf72b96be6c",
+      "files": [
+        {
+          "file": "config.json",
+          "bytes": 2227,
+          "sha256": "f3bc3821e9fc76a27bae538e11ae5b677dcdd352b4600429ce7951d398569aeb"
+        },
+        {
+          "file": "model.bin",
+          "bytes": 145216508,
+          "sha256": "2a166925539a16005f14ff328359f9b9adb9dc4fb631bb3b227526862e93e2ef"
+        },
+        {
+          "file": "tokenizer.json",
+          "bytes": 2128466,
+          "sha256": "929c5252409436dce1b38a75d1abbcb5e132d170d8e324e4e04ed915fa2d22df"
+        },
+        {
+          "file": "vocabulary.txt",
+          "bytes": 422309,
+          "sha256": "ff77588746d3a2595d32ab5b69ffd7b95ce2441ac57533cb66fc3eb575a115cf"
+        }
+      ]
+    }
+  },
+  "environment": {
+    "privateMailProfile": "private-staging-acceptance",
+    "databaseName": "clip_google_staging",
+    "queueNamespace": "clip-google-staging",
+    "isolation": "unique owned daemon/project, networks and named volumes; never an existing database"
+  }
+}

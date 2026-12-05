@@ -27,6 +27,9 @@ import {
   type MediaProbe,
 } from "@clip/video-engine";
 import { StaleClaimError, type JobClaim, type WorkerLog } from "./services.js";
+import { isolatedProbe, type ProbeBroker } from "@clip/video-engine/isolated-probe";
+import type { MediaOperationBroker } from '@clip/video-engine/isolated-media';
+import { attemptArtifactKey, materializeIsolatedMedia } from './media-output.js';
 
 export interface MediaWorkerConfig {
   workerId: string;
@@ -58,27 +61,38 @@ export class MediaJobProcessor {
     private readonly config: MediaWorkerConfig,
     private readonly log: WorkerLog = silent,
     tools?: MediaToolchain,
+    private readonly probeBroker?: ProbeBroker,
+    private readonly mediaBroker?: MediaOperationBroker,
   ) {
     this.tools = tools ?? {
-      probe: (input, signal) =>
-        probeMedia(config.ffprobePath, input, config.processTimeoutMs, signal),
-      proxy: (input, output, signal) =>
-        generateProxy(
+      probe: (input, signal) => {
+        if (process.env.NODE_ENV === 'production')
+          throw new MediaValidationError('MEDIA_ISOLATION_UNAVAILABLE', 'Upload probing requires a trusted media broker');
+        return probeMedia(config.ffprobePath, input, config.processTimeoutMs, signal);
+      },
+      proxy: (input, output, signal) => {
+        if (process.env.NODE_ENV === 'production')
+          throw new MediaValidationError('MEDIA_ISOLATION_UNAVAILABLE', 'Upload proxy generation requires a trusted media executor');
+        return generateProxy(
           config.ffmpegPath,
           input,
           output,
           config.processTimeoutMs,
           signal,
-        ),
-      thumbnail: (input, output, time, signal) =>
-        generateThumbnail(
+        );
+      },
+      thumbnail: (input, output, time, signal) => {
+        if (process.env.NODE_ENV === 'production')
+          throw new MediaValidationError('MEDIA_ISOLATION_UNAVAILABLE', 'Upload thumbnail generation requires a trusted media executor');
+        return generateThumbnail(
           config.ffmpegPath,
           input,
           output,
           time,
           config.processTimeoutMs,
           signal,
-        ),
+        );
+      },
     };
   }
   async claim(
@@ -244,7 +258,13 @@ export class MediaJobProcessor {
     };
     const ensureProbe = async () => {
       await ensureSource();
-      probe ??= await this.tools.probe(source, signal);
+      await this.requireClaim(claim);
+      probe ??= this.probeBroker
+        ? await isolatedProbe({ workspaceId: claim.workspaceId, assetId: claim.assetId,
+          attemptId: claim.attemptId, sha256: await ensureHash() },
+        this.config.processTimeoutMs, this.probeBroker, signal)
+        : await this.tools.probe(source, signal);
+      await this.requireClaim(claim);
       return probe;
     };
     try {
@@ -252,6 +272,9 @@ export class MediaJobProcessor {
         where: { id: claim.jobId },
         include: { stages: true },
       });
+      if (asset.workspaceId !== claim.workspaceId || job.workspaceId !== claim.workspaceId ||
+          job.videoAssetId !== asset.id || job.type !== 'MEDIA_INGESTION')
+        throw new StaleClaimError();
       const parsed=finalizedUploadIdentitySchema.safeParse((job.input as {sourceIdentity?:unknown})?.sourceIdentity);
       if(!parsed.success||parsed.data.key!==asset.storageKey||parsed.data.sizeBytes!==Number(asset.sizeBytes)||parsed.data.contentType!==asset.contentType)throw new MediaValidationError('SOURCE_IDENTITY_MISSING','Upload has no valid finalized identity');
       identity=parsed.data;
@@ -352,7 +375,10 @@ export class MediaJobProcessor {
         }
         if (stage.key === "GENERATE_PROXY") {
           await ensureSource();
-          await this.tools.proxy(source, proxy, signal);
+          const isolated = this.mediaBroker ? await materializeIsolatedMedia(this.objects, this.mediaBroker,
+            { operation: 'proxy', workspaceId: claim.workspaceId, assetId: claim.assetId, attemptId: claim.attemptId,
+              sha256: await ensureHash(), timeoutMs: this.config.processTimeoutMs }, proxy, signal) : undefined;
+          if (!isolated) await this.tools.proxy(source, proxy, signal);
           await this.persistFileArtifact(
             claim,
             await ensureHash(),
@@ -361,11 +387,15 @@ export class MediaJobProcessor {
             "video/mp4",
             "proxy",
             "mp4",
+            isolated?.executionVersion,
           );
         }
         if (stage.key === "GENERATE_THUMBNAIL") {
           const value = await ensureProbe();
-          await this.tools.thumbnail(
+          const isolated = this.mediaBroker ? await materializeIsolatedMedia(this.objects, this.mediaBroker,
+            { operation: 'thumbnail', workspaceId: claim.workspaceId, assetId: claim.assetId, attemptId: claim.attemptId,
+              sha256: await ensureHash(), timeoutMs: this.config.processTimeoutMs }, thumbnail, signal) : undefined;
+          if (!isolated) await this.tools.thumbnail(
             source,
             thumbnail,
             thumbnailTimestampSeconds(value.durationMs / 1000),
@@ -379,6 +409,7 @@ export class MediaJobProcessor {
             "image/jpeg",
             "thumbnail",
             "jpg",
+            isolated?.executionVersion,
           );
         }
         if (await this.cancelIfRequested(claim)) return;
@@ -465,12 +496,24 @@ export class MediaJobProcessor {
     } catch (error) {
       if (await this.cancelIfRequested(claim)) return;
       if (error instanceof StaleClaimError) return;
-      const rejected = error instanceof MediaValidationError || error instanceof StorageIntegrityError;
-      const code = rejected ? error.code : "MEDIA_PROCESSING_FAILED";
+      if (!(await this.ownsValidClaim(claim))) return;
+      const classified = error instanceof MediaValidationError || error instanceof StorageIntegrityError;
+      const code = classified ? error.code : "MEDIA_PROCESSING_FAILED";
+      const rejected = classified && code !== 'MEDIA_ISOLATION_UNAVAILABLE';
       const message = bounded(error);
       const now = new Date();
-      await this.db.$transaction([
-        this.db.jobStage.updateMany({
+      await this.db.$transaction(async (tx) => {
+        // Lock the job through a live-attempt CAS before changing its asset.
+        // A stale broker failure must not reject a newer attempt's source.
+        const fence = await tx.processingJob.updateMany({
+          where: { id: claim.jobId, workspaceId: claim.workspaceId, videoAssetId: claim.assetId,
+            currentAttemptId: claim.attemptId, status: JobStatus.RUNNING,
+            attempts: { some: { id: claim.attemptId, workerId: claim.workerId,
+              status: AttemptStatus.RUNNING, leaseExpiresAt: { gt: now } } } },
+          data: { version: { increment: 1 } },
+        });
+        if (fence.count !== 1) return;
+        await tx.jobStage.updateMany({
           where: {
             jobId: claim.jobId,
             status: StageStatus.RUNNING,
@@ -485,8 +528,8 @@ export class MediaJobProcessor {
             errorCode: code,
             errorMessage: message,
           },
-        }),
-        this.db.processingJob.updateMany({
+        });
+        await tx.processingJob.updateMany({
           where: {
             id: claim.jobId,
             currentAttemptId: claim.attemptId,
@@ -500,8 +543,8 @@ export class MediaJobProcessor {
             lastErrorMessage: message,
             version: { increment: 1 },
           },
-        }),
-        this.db.jobAttempt.updateMany({
+        });
+        await tx.jobAttempt.updateMany({
           where: {
             id: claim.attemptId,
             workerId: claim.workerId,
@@ -513,9 +556,9 @@ export class MediaJobProcessor {
             errorCode: code,
             errorMessage: message,
           },
-        }),
-        this.db.videoAsset.updateMany({
-          where: { id: claim.assetId, status: VideoAssetStatus.INSPECTING },
+        });
+        await tx.videoAsset.updateMany({
+          where: { id: claim.assetId, workspaceId: claim.workspaceId, status: VideoAssetStatus.INSPECTING },
           data: {
             status: rejected
               ? VideoAssetStatus.REJECTED
@@ -524,8 +567,8 @@ export class MediaJobProcessor {
             failureCode: code,
             failureMessage: message,
           },
-        }),
-      ]);
+        });
+      });
       this.log.error(
         {
           assetId: claim.assetId,
@@ -597,16 +640,18 @@ export class MediaJobProcessor {
     contentType: string,
     kind: "proxy" | "thumbnail",
     extension: "mp4" | "jpg",
+    executionVersion?: string,
   ): Promise<void> {
     await this.requireClaim(claim);
     const sha256 = await hashFile(path);
-    const key = derivedStorageKey(
+    const canonical = derivedStorageKey(
       claim.workspaceId,
       claim.assetId,
       sourceSha256,
       kind,
       extension,
     );
+    const key = executionVersion ? attemptArtifactKey(canonical, claim.attemptId, sha256) : canonical;
     const stored = await this.objects.putFile(key, path, contentType);
     if (await this.cancelIfRequested(claim)) return;
     await this.requireClaim(claim);
@@ -642,7 +687,7 @@ export class MediaJobProcessor {
           sizeBytes: BigInt(stored.sizeBytes),
           sha256,
           sourceSha256,
-          processingVersion: "media-v1",
+          processingVersion: executionVersion ? `media-v1|${executionVersion}` : 'media-v1',
         },
       });
     });

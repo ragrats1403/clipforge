@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "phase": "3H.3B.6",
+  "status": "TRANSFER_VERIFIED",
+  "assembledReleaseStatus": "FOUR_IMAGE_DESTINATION_VERIFIED",
+  "deploymentAuthorized": false,
+  "runtimeVerified": false,
+  "workflowCommit": "df4f1de25013cbb4269546260cf8b571b9b11c37",
+  "workflowRun": "https://github.com/ragrats1403/clipforge/actions/runs/40397904883",
+  "workflowConclusion": "success",
+  "durationSeconds": 78,
+  "jobDurationSeconds": 72,
+  "newTransferRuns": 1,
+  "releaseLockFile": "infrastructure/releases/private-mail-api-worker.lock.json",
+  "evidenceSha256": "90c73603932e51d5968e9a716f57441a29c25712739c6e5d556fa144fab261b4",
+  "workflowArtifactSha256": "56a083daaa1ecbce533d20c6a6c353f8179bcad9706416cc1f9f7e86d0423796",
+  "authentication": {
+    "github": "ephemeral GITHUB_TOKEN; private package and digest reads passed",
+    "google": "existing direct Workload Identity Federation; registry login and exact copy passed",
+    "independentRead": "authorized Cloud Shell gcloud credential; token held only in process memory"
+  },
+  "privacy": {
+    "repositoryAndProjectAnonymousIamBindings": 0,
+    "immutableTags": true,
+    "privateAuthenticatedReads": true
+  },
+  "inventory": {
+    "manifestEntriesBefore": 12,
+    "manifestEntriesAfter": 18,
+    "rollbackBaselinePreserved": true,
+    "repositorySizeBytes": null,
+    "repositorySizeNote": "sizeBytes absent in repository describe; billed deduplicated storage and actual network-upload bytes not measured"
+  },
+  "gates": {
+    "GAR_TRANSFER_ENABLED": "false",
+    "GHCR_PUBLISH_ENABLED": "false",
+    "savedValuesVerified": true
+  },
+  "vm": {
+    "name": "clipforge-staging",
+    "zone": "us-central1-a",
+    "status": "TERMINATED"
+  },
+  "trial": {
+    "observedCreditRemainingUsd": 299.95,
+    "daysRemaining": 89,
+    "expiry": "2027-01-24",
+    "note": "Console observation; billing usage can be delayed/rounded"
+  },
+  "images": [
+    {
+      "component": "web",
+      "indexDigest": "sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946",
+      "platformDigest": "sha256:59010cff850164da1cb7df2973060138a9585965aa7ade8c3efc7bf8ff56a04f",
+      "sourceCommit": "7d39f98d19874dc97a133ab2e5c0190950d74e04",
+      "compressedLayerBytes": 96823344,
+      "verified": true,
+      "source": "ghcr.io/ragrats1403/clipforge/clip-web@sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946",
+      "sourceDigest": "sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946",
+      "destination": "us-central1-docker.pkg.dev/inspiring-tower-423517-i6/clipforge-staging-images/clip-web@sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946",
+      "destinationDigest": "sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946",
+      "platform": "linux/amd64",
+      "indexDigestPreserved": true,
+      "manifestAndConfigIntegrityVerified": true,
+      "privateAccessVerified": true,
+      "status": "RETAINED_VERIFIED"
+    },
+    {
+      "component": "api",
+      "indexDigest": "sha256:5d0da5298047482243f40643ff4870e9285e7c90c0049eb1602cdbf013eaa80a",
+      "platformDigest": "sha256:14e34a4f00b04c79b74faf9d5d2d33dc6aaf460b2bda31627431d6d7285d896f",
+      "sourceCommit": "3e81a17ba3178cad4292e63253f6b6ed80786d52",
+      "compressedLayerBytes": 317567006,
+      "verified": true,
+      "source": "ghcr.io/ragrats1403/clipforge/clip-api@sha256:5d0da5298047482243f40643ff4870e9285e7c90c0049eb1602cdbf013eaa80a",
+      "sourceDigest": "sha256:5d0da5298047482243f40643ff4870e9285e7c90c0049eb1602cdbf013eaa80a",
+      "destination": "us-central1-docker.pkg.dev/inspiring-tower-423517-i6/clipforge-staging-images/clip-api@sha256:5d0da5298047482243f40643ff4870e9285e7c90c0049eb1602cdbf013eaa80a",
+      "destinationDigest": "sha256:5d0da5298047482243f40643ff4870e9285e7c90c0049eb1602cdbf013eaa80a",
+      "platform": "linux/amd64",
+      "indexDigestPreserved": true,
+      "manifestAndConfigIntegrityVerified": true,
+      "privateAccessVerified": true,
+      "status": "TRANSFERRED_VERIFIED"
+    },
+    {
+      "component": "worker",
+      "indexDigest": "sha256:f5a878316a9dfe35c486f2929722209c3ee7110a4184bbb61f0d2bfe38da2947",
+      "platformDigest": "sha256:8c8c98f3d7187d4c67cf6375b285237a0cd268a09f1e7fc3da53bb639ea20b6c",
+      "sourceCommit": "3e81a17ba3178cad4292e63253f6b6ed80786d52",
+      "compressedLayerBytes": 476659917,
+      "verified": true,
+      "source": "ghcr.io/ragrats1403/clipforge/clip-worker@sha256:f5a878316a9dfe35c486f2929722209c3ee7110a4184bbb61f0d2bfe38da2947",
+      "sourceDigest": "sha256:f5a878316a9dfe35c486f2929722209c3ee7110a4184bbb61f0d2bfe38da2947",
+      "destination": "us-central1-docker.pkg.dev/inspiring-tower-423517-i6/clipforge-staging-images/clip-worker@sha256:f5a878316a9dfe35c486f2929722209c3ee7110a4184bbb61f0d2bfe38da2947",
+      "destinationDigest": "sha256:f5a878316a9dfe35c486f2929722209c3ee7110a4184bbb61f0d2bfe38da2947",
+      "platform": "linux/amd64",
+      "indexDigestPreserved": true,
+      "manifestAndConfigIntegrityVerified": true,
+      "privateAccessVerified": true,
+      "status": "TRANSFERRED_VERIFIED"
+    },
+    {
+      "component": "migrate",
+      "indexDigest": "sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2",
+      "platformDigest": "sha256:1d9b1ce0e74a2a793e270903250468ac2f262d9c562f8f0f361a1187c63e3149",
+      "sourceCommit": "7d39f98d19874dc97a133ab2e5c0190950d74e04",
+      "compressedLayerBytes": 183706562,
+      "verified": true,
+      "source": "ghcr.io/ragrats1403/clipforge/clip-migrate@sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2",
+      "sourceDigest": "sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2",
+      "destination": "us-central1-docker.pkg.dev/inspiring-tower-423517-i6/clipforge-staging-images/clip-migrate@sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2",
+      "destinationDigest": "sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2",
+      "platform": "linux/amd64",
+      "indexDigestPreserved": true,
+      "manifestAndConfigIntegrityVerified": true,
+      "privateAccessVerified": true,
+      "status": "RETAINED_VERIFIED"
+    }
+  ],
+  "workflowReceiptEvidence": {
+    "status": "MIRROR_VERIFIED",
+    "imageCount": 2,
+    "rawLocalFile": ".deploy-test-3h3b6/workflow-receipt.json",
+    "artifactSha256": "56a083daaa1ecbce533d20c6a6c353f8179bcad9706416cc1f9f7e86d0423796",
+    "note": "Raw downloaded workflow receipt retained unchanged; normalized digest references recorded above"
+  }
+}

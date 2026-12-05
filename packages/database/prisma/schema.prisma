@@ -1556,6 +1556,7 @@ model Project {
   sourceVideoAssetId String? @db.Uuid
   status             ProjectStatus @default(DRAFT)
   archivedAt         DateTime?
+  mediaDeletionStartedAt DateTime?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
   workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)

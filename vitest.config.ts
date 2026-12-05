@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('.', import.meta.url));
 export default defineConfig({
   resolve: { alias: {
+    '@clip/video-engine/isolated-media': `${root}packages/video-engine/src/isolated-media.ts`,
+    '@clip/video-engine/isolated-probe': `${root}packages/video-engine/src/isolated-probe.ts`,
     '@clip/ai-engine': `${root}packages/ai-engine/src/index.ts`,
     '@clip/caption-engine': `${root}packages/caption-engine/src/index.ts`,
     '@clip/config': `${root}packages/config/src/index.ts`,

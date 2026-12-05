@@ -1,0 +1,8 @@
+# Offline repair of the previously verified source-bound migrator. The caller
+# must verify this local tag resolves to the release lock's original config ID.
+FROM clipforge-private/migrate:4b1d5eabba5f
+USER root
+COPY --chmod=0555 schema-engine-debian-openssl-3.0.x /opt/clipforge/schema-engine
+RUN echo '29557c21d47da6f1695ec1a747cb6c607dade5e44e8b3e4fa687bd4dc226956d  /opt/clipforge/schema-engine' | sha256sum -c - && /opt/clipforge/schema-engine --version | grep -F '0edf323efd1d98336f3f0a68684b56f689b900d3'
+ENV PRISMA_SCHEMA_ENGINE_BINARY=/opt/clipforge/schema-engine
+USER node

@@ -356,3 +356,152 @@ registry-copy success is claimed. Preserve FreeTrial, model-specific4B staging
 default/8Bcomparison, concurrency1, MFA and canonical databases. Cloud hostname,
 SMTP, encrypted off-machine restore, full-stack memory and actualVMperformance
 remain pending. No Google Paid upgrade or infrastructure deployment occurred.
+
+## Approved push and hosted CI verification — 2026-10-25
+
+User-approved commit `a66b690a770f94732da89444fcdc2d8e1181a3a6` was pushed
+normally to private `ragrats1403/clipforge` main. Parent was the approved
+`7af916dc75b7911a0122215b99de346bcc1f7149`; the commit contained exactly the
+five files listed above. Local main, Git remote main and GitHub API main matched
+the approved SHA after push. No amend/rebase/force push or additional commit.
+The preexisting `docs/PHASE_3H_2B.md` modification was preserved untouched.
+
+Read-only preflight reconfirmed original four GHCR packages PRIVATE, unchanged
+release lock/evidence/model-profile files, destination registry IAM restricted
+to the dedicated federated writer, no public project bindings, and the ACTIVE
+provider's exact repository/owner/actor/main/manual-workflow conditions. No IAM,
+provider, package or runtime settings were changed during this verification.
+
+Actual hosted run: [CI40167179616](https://github.com/ragrats1403/clipforge/actions/runs/40167179616),
+event push, conclusion **SUCCESS**. Run created05:53:52UTC, finished05:59:32UTC:
+**5m40s elapsed** (13:53:52–13:59:32Asia/Shanghai); validate job05:53:55–05:59:32UTC,
+**5m37s**. All requested validation/build/cleanup steps succeeded.
+
+| Hosted check | Actual result |
+|---|---|
+| Prisma generation/validation | PASS; schema valid |
+| Workspace TypeScript/ESLint | PASS |
+| Full unit suite | 461passed,0failed,0skipped;41files |
+| Registry-transfer safety | 18passed within normal unit suite |
+| GHCR release policy | 44passed within normal unit suite |
+| Google staging safety | 26passed within normal unit suite |
+| Staging model profiles | 34passed within normal unit suite |
+| Full isolated integration | 168passed,0failed,10intentional skips;29passed/4skipped files |
+| MFA security concurrency | 22passed within integration suite |
+| Production builds | Web, API, jobs worker and all participating shared packages PASS |
+
+Intentional provider skips: semantic-ranking-real-provider2,
+transcription-real-provider2, reframe-provider-real4, final-selection-real-provider1,
+and the opt-in case in reframe.test.ts1. No unexpected skipped tests or unhandled
+promise rejection was found in the completed log. Total executed assertions:
+629passed,0failed; the separately listed focused suites are subsets, not extra tests.
+CI supplies only disposable database/services and no real Stripe/model credentials.
+
+GitHub detects `.github/workflows/transfer-staging-images.yml` as ACTIVE with
+**zero runs**. Its trigger remains workflow_dispatch only; job permissions remain
+contents:read, packages:read, id-token:write. The approved manual SHA and enable
+gates remain intact. It references the unchanged four-image source lock and the
+intended private Google registry. Neither transfer nor publishing was triggered.
+
+Independent Cloud Shell readback after push: mirroredImages0, vmCount0,
+diskCount0, reservedIpCount0. No cloud resource mutation was performed during
+this push/CI task. This local documentation addition is intentionally uncommitted
+and unpushed. Ignored `.deploy-test-3h3/` retains sanitized CI receipts/logs.
+
+Result: **PUSH AND STANDARD CI VERIFIED; FIRST TRANSFER ACCEPTANCE PENDING**.
+TemporaryGITHUB_TOKEN four-source reads, direct Google OIDC exchange and actual
+exact-index preservation remain unexecuted. These require separate approval for
+the enable gate and one manual transfer run at the approved workflow revision.
+No VM creation is implied or authorized by passing CI.
+
+## Phase 3H.3A.2 — first approved private image transfer (2026-10-25)
+
+**TRANSFER_VERIFIED — all four images**, with post-run gate disabled and verified
+after the user's GitHub reauthentication (see below). Exactly one manual dispatch,
+no retries, source rebuilds, GHCR republishing or deployment.
+
+- Workflow revision: `a66b690a770f94732da89444fcdc2d8e1181a3a6` on main.
+- Application image revision: `7d39f98d19874dc97a133ab2e5c0190950d74e04`.
+- [Actual run40169363865](https://github.com/ragrats1403/clipforge/actions/runs/40169363865):
+  SUCCESS, created06:31:04UTC, finished06:32:45UTC, **1m41s** total
+  (14:31:04–14:32:45Asia/Shanghai). Transfer job1m36s.
+- The browser dispatch selected main and entered only the approved full SHA.
+  Total workflow executions verified as1. No other workflow was dispatched.
+- Source-to-destination manifest:
+  `infrastructure/releases/staging-7d39f98.gar-transfer.json` (local, uncommitted).
+  The original source lock/evidence remains untouched.
+
+### Actual authentication and integrity evidence
+
+All four Packages API checks passed using ephemeral GITHUB_TOKEN, confirming
+correct identities/private visibility. REST association remained INCONCLUSIVE
+because repository was omitted; existing reviewed manual association evidence
+was validated by the unchanged release policy. Source manifest/config reads
+by locked digest all passed; no anonymous/PAT fallback.
+
+Direct Google WIF authentication and Google registry login passed with the
+configured provider. Runtime workflow requested contents:read, packages:read,
+id-token:write. Logged token fields were masked. No service account, JSON key,
+new IAM grant or provider change. The scoped writer was sufficient.
+
+`skopeo copy --all --preserve-digests` succeeded for all four. Exact raw destination
+OCI indexes were hashed against locked source digests, read independently by
+digest, and matched their source AMD64 child. Source image config architecture,
+OS and approved revision/source labels were verified. No representation conversion
+was accepted. Google inventory independently showed the same four tagged indexes,
+each with its expected AMD64 and attestation manifests (12versions total).
+
+| Image | Source and destination OCI index digest (identical) | Google manifest-referenced bytes | Result |
+|---|---|---:|---|
+| clip-web | `sha256:f6afc4eca27e703985007593acb070f7394bd132275497c10931d370afb63946` | 99,680,898 | PASS |
+| clip-api | `sha256:6a993a1990f9845885b6c6da63c1768adc89a89d8c090fd2304971a6f094b6d6` | 321,697,022 | PASS |
+| clip-worker | `sha256:c92c98595d69312c8fbd360fb7fc28d504b83ac1dd7a8aa89d29c9440e131931` | 481,895,297 | PASS |
+| clip-migrate | `sha256:ca41634b5b24ad9a8a527f426ce64ea8ba533cd178c34a92af8c153b95d39cb2` | 186,942,637 | PASS |
+
+Every destination uses prefix
+`us-central1-docker.pkg.dev/inspiring-tower-423517-i6/clipforge-staging-images/`
+and its component name, addressed by the exact digest above. Only tag is the
+application commit SHA. All are PRIVATE under the existing repository IAM;
+immutable-tag protection remains true. No unexpected image names/latest tags.
+
+Sizes are Google's per-image sum of AMD64 and attestation manifest imageSizeBytes,
+not unpacked Docker sizes or deduplicated billing storage. Repository describe
+reported **845.048MB** stored after shared-layer deduplication. This differs from
+summing image references; do not charge/count shared blobs repeatedly. At the
+documented storage rate, still below the$2/month planning ceiling. Provider billing
+can lag. Current FreeTrial banner remained$300.00credit/90days; no Paidupgrade.
+
+The hosted receipt artifact12589102319 was downloaded read-only and its ZIP hash
+matched GitHub's `e3c97457ba5f3d16b1fca48a35f5fe4c77159ccd1bf912e3d33a0260b7e33dd7`.
+Job logs show registry auth-file cleanup success and Google action removal of
+the temporary gha-creds file. Only the sanitized receipt was uploaded as an
+artifact; no credential file. Gitleaks found no secrets in the completed log.
+Receipt scan flagged generic-api-key on line20: the known non-secret
+`clip-api:<full application commit SHA>` tag, verified against the source lock;
+scanner rules were not weakened. The final normalized manifest separates tag
+from image identity. No credentials were written to tracked repository files.
+
+### Post-run authorization gate and remaining deployment gates
+
+Only `GAR_TRANSFER_ENABLED` was added/enabled with value true. Original GHCR
+variables/actor policies were untouched. After success, false was entered and
+Update variable submitted, but GitHub displayed **Confirm access** requiring
+fresh user authentication. An asynchronous handoff asked the user to complete
+that directly in the browser; no password/code was requested in chat.
+The user completed confirmation. Subsequent GitHub settings readback verified
+**GAR_TRANSFER_ENABLED=false**, saved. No other variable was changed.
+No additional workflow execution is authorized regardless of the gate state.
+
+Final cloud readback: zero VMs, zero disks, zero reserved IPs, and no
+workflow has Compute permissions or operations. No Compose deployment, model
+loading, database work, Stripe operation, MFA change or IAM expansion.
+The transfer and post-run gate closure are verified. Runtime SA/VM provisioning,
+hostnames/TLS, secureSMTP, backups,
+memory/CPU measurements and application deployment acceptance remain separately
+authorized phases. A successful mirror does not prove runtime readiness.
+
+Local files changed this step: this document and the new GARtransfer manifest.
+Earlier `docs/PHASE_3H_2B.md` edits are preserved untouched. No commit or push.
+Nonblocking hosted warning: pinned checkout/setup-node/upload-artifact actions
+target Node20 and are forced onto Node24 by GitHub; run succeeded. Upgrade their
+pins only in a separately reviewed maintenance change.

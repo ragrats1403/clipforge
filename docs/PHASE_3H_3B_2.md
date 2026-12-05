@@ -127,3 +127,91 @@ preserved outside this commit; working tree retains those preexisting changes.
 
 Classification: LOCAL POLICY/OFFLINE VALIDATION PASS. Runtime/cloud acceptance
 PENDING. No assertion of deployed full-stack readiness.
+
+## Approved push and remote CI (2026-10-26)
+Approved commit `3e81a17ba3178cad4292e63253f6b6ed80786d52` pushed normally to
+private `ragrats1403/clipforge`, branch main. Parent matched remote main
+`a66b690a770f94732da89444fcdc2d8e1181a3a6`; exactly the seven reviewed files.
+One-commit Gitleaks scan passed; diff check passed. Local and remote main match.
+Authenticated GitHub repository page visibly showed Private. Connector access
+returned 404 (not evidence of repository deletion); browser session verified it.
+CI run: https://github.com/ragrats1403/clipforge/actions/runs/40227519724
+Remote CI **SUCCESS**, total duration **5m 19s**, validate job **5m 14s**.
+Hosted unit suite: **494 passed**, 42 files, no failures/skips (standard pnpm test
+also includes five tests outside the earlier local tests/unit directory).
+Hosted integration: **168 passed, 10 intentional provider skips**, 29 files passed
+and four skipped (33 total). No unexpected skips or unhandled-rejection failures
+reported; production builds ran after successful integration. Prisma validation,
+TypeScript and ESLint PASS. Production application/shared-package builds PASS.
+Hosted dedicated regressions observed: private-staging-mail 28 PASS, Google
+staging safety 31 PASS, GHCR release-policy 44 PASS, registry-transfer 18 PASS,
+auth-security 4 PASS. Full unfiltered integration command includes MFA/auth,
+security concurrency, key rotation and durable mail/security-notification tests;
+MFA core 2 PASS observed directly. No browser/live SMTP acceptance claimed.
+Screenshot: ignored .deploy-test-3h3b2/remote-ci-success.png.
+This section is a local, uncommitted/unpushed post-CI documentation update.
+
+### Mail-path preflight
+Repository search across apps/workers/packages/scripts found only one Nodemailer
+transport, in workers/jobs/src/email-services.ts. API AuthService.issue creates
+verification/reset token, EmailDelivery and EMAIL_DELIVERY outbox intent in the
+transaction. queueSecurityNotification likewise persists SECURITY_NOTIFICATION.
+The worker dispatcher routes both types through processors sharing one
+SmtpEmailProvider. Therefore API-triggered flows cross the same .invalid recipient
+gate before sendMail; API does not send SMTP directly. Operator security commands
+queue the same notifications. No alternate application SMTP transport found.
+This is a source architecture audit, not a live non-delivery network test.
+
+### Exact image dependency graph and proposed release
+Required rebuilds:
+- clip-api: depends on @clip/config, deployed into its runtime package by Dockerfile.api.
+- clip-worker: depends on @clip/config and contains changed email-services provider.
+
+Can retain existing verified digests:
+- clip-web: Next standalone runtime, only Next/React dependencies, no @clip/config
+  imports in Web; shared config not part of its application behavior.
+- clip-migrate: deploys @clip/database/Prisma only; no @clip/config dependency,
+  migration/schema change or changed migration runtime.
+Docker COPY of the entire checkout may invalidate build cache but does not imply
+all four runtime images require a functional rebuild.
+
+Proposed sequence, not authorized or executed:
+1. Successful exact-SHA trusted-main CI prerequisite.
+2. Review whether to retain Web/migrate and approve two manual publishing runs,
+   input image=api then image=worker, both main at exact approved SHA. Existing
+   workflow supports one image or all, not the pair in one execution. Alternatively
+   explicitly approve one all-images run, acknowledging two unnecessary rebuilds.
+   Do not silently dispatch all or change workflow. Immutable SHA tags, linux/amd64,
+   ephemeral GITHUB_TOKEN; preserve actor/private/main/CI gates.
+3. Verify each new image index digest, AMD64 manifest, revision/source labels,
+   authenticated digest pull, compressed registry sizes and private package identity.
+   Review actual package settings for repository association/inherited Actions
+   access for each exact digest. Missing REST repository metadata is INCONCLUSIVE,
+   not approval. Retain verified old-image evidence for retained Web/migrate.
+4. Prepare separately reviewed new release evidence/lock, with per-image source
+   revisions explicit if retaining older images. Current lock/evidence and transfer
+   policy assume a single four-image historical source, so mixed-revision releases
+   are NOT supported automatically; approve a narrowly scoped tooling change first
+   or approve a coherent all-four rebuild. Never relabel old content as new source.
+5. Transfer preparation also needs a reviewed update: transfer-staging-images.mjs
+   pins historical source 7d39f98 and evidence hash. Existing transfer workflow has
+   no dependency installation, while validate-staging-release now imports shared
+   config/Zod. Future execution requires an approved dependency/bootstrap correction
+   or a reviewed dependency-free release-only validation separation. Do not execute
+   the old transfer workflow against this new release or expand IAM to fix code.
+6. After approved private GHCR release and separately approved GAR transfer, verify
+   exact index/content preservation, privacy, source metadata and all manifest gates.
+   Record new destination digests in a newly reviewed deployment lock; preserve the
+   historical receipt. Separately authorize VM start and deployment afterward.
+
+Rollback: retain previous application digest set and env/Compose snapshots; change
+application images back only under deployment approval. Do not delete volumes or
+roll back database migrations automatically. No migrations introduced here. Old
+images reject private mail sink settings: rollback must restore their permitted
+SMTP config, or leave API/worker stopped; never evade validation. Do not claim
+rollback can restore a healthy mail stack with incompatible sink settings.
+
+Remaining blockers: unverified Silo runtime contracts, invalid original Ollama
+alias, no new image release yet, private mail runtime acceptance pending, transfer
+bootstrap/new-release policy preparation above. No publishing/transfer/cloud/VM,
+Silo/Ollama, Stripe/MFA, database or volume changes in this push task.
